@@ -337,7 +337,7 @@ describe("hospital overview without seeded demo data", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Monthly Payroll" }));
     fireEvent.click(screen.getByRole("button", { name: "Save payroll draft" }));
     await waitFor(() => expect(operationsMocks.createPayrollDraft).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}$/), [expect.objectContaining({ id: "employee-uuid", monthlySalary: 25000 })]));
-    expect(await screen.findByText("DRAFT")).toBeDefined();
+    expect(await screen.findByText(/DRAFT/)).toBeDefined();
   });
 
   it("saves equipment registrations through Supabase", async () => {
