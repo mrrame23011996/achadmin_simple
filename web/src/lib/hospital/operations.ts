@@ -187,7 +187,7 @@ export async function loadEscalationWorkspace() {
   const client=db();
   const [escalations,employees]=await Promise.all([
     client.from("escalations").select("id,escalation_number,origin,title,description,department_name,location,reported_by_name,reported_at,due_at,seriousness,status,status_before_completion,assigned_employee_id").order("created_at",{ascending:false}),
-    client.from("employees").select("id,full_name,job_title").eq("employment_status","active").order("full_name"),
+    client.rpc("get_active_employee_assignment_directory"),
   ]);
   [escalations,employees].forEach((r)=>throwIfError(r.error));
   return {
