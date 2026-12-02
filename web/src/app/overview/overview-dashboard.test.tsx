@@ -315,6 +315,53 @@ describe("hospital overview without seeded demo data", () => {
     await waitFor(() => expect(operationsMocks.saveShift).toHaveBeenCalledWith({ name: "Night", startTime: "20:00", endTime: "08:00" }));
   });
 
+  it("persists attendance and creates a monthly payroll draft", async () => {
+    operationsMocks.loadEmployeeWorkspace.mockResolvedValueOnce({
+      employees: [{ id: "employee-uuid", employeeNumber: "EMP-TEST-1", name: "Test Staff", role: "Nurse", department: "Nursing", shiftId: null, email: "", phone: "", monthlySalary: 25000, active: true }],
+      shifts: [], attendance: [], leaveRequests: [], staffAccessAccounts: [],
+    });
+    render(<OverviewDashboard />);
+    fireEvent.click(screen.getByRole("button", { name: "Employees" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Attendance" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Attendance for Test Staff" }), { target: { value: "Present" } });
+    await waitFor(() => expect(operationsMocks.saveAttendance).toHaveBeenCalledWith(expect.objectContaining({ employeeId: "employee-uuid", status: "Present" })));
+
+    fireEvent.click(screen.getByRole("tab", { name: "Monthly Payroll" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save payroll draft" }));
+    await waitFor(() => expect(operationsMocks.createPayrollDraft).toHaveBeenCalledWith(expect.any(String), [{ id: "employee-uuid", employeeNumber: "EMP-TEST-1", name: "Test Staff", role: "Nurse", department: "Nursing", shiftId: null, email: "", phone: "", monthlySalary: 25000, active: true }]));
+  });
+
+  it("saves equipment registrations through Supabase", async () => {
+    render(<OverviewDashboard />);
+    fireEvent.click(screen.getByRole("button", { name: "Facilities" }));
+    fireEvent.click(screen.getByRole("button", { name: "Register equipment" }));
+    fireEvent.change(screen.getByLabelText("Equipment name"), { target: { value: "Oxygen concentrator" } });
+    fireEvent.change(screen.getByLabelText("Category"), { target: { value: "Respiratory" } });
+    fireEvent.change(screen.getByLabelText("Serial or asset number"), { target: { value: "OXY-TEST-1" } });
+    fireEvent.change(screen.getByLabelText("Department"), { target: { value: "Respiratory" } });
+    fireEvent.change(screen.getByLabelText("Location"), { target: { value: "Ward 1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save equipment" }));
+    await waitFor(() => expect(operationsMocks.createEquipment).toHaveBeenCalledWith(expect.objectContaining({ name: "Oxygen concentrator", category: "Respiratory", serialNumber: "OXY-TEST-1", department: "Respiratory", location: "Ward 1" })));
+  });
+
+  it("creates owner-assigned escalations using the live staff directory", async () => {
+    operationsMocks.loadEscalationWorkspace.mockResolvedValueOnce({
+      escalations: [],
+      staffDirectory: [{ id: "employee-uuid", name: "Test Staff", role: "Nurse" }],
+    });
+    render(<OverviewDashboard />);
+    fireEvent.click(screen.getByRole("button", { name: "Escalations" }));
+    fireEvent.click(screen.getByRole("button", { name: "Assign other work" }));
+    fireEvent.change(screen.getByLabelText("Work title"), { target: { value: "Check oxygen outlet" } });
+    fireEvent.change(screen.getByLabelText("Work details"), { target: { value: "Inspect the outlet and report findings." } });
+    fireEvent.change(screen.getByLabelText("Department or team"), { target: { value: "Facilities" } });
+    fireEvent.change(screen.getByLabelText("Location"), { target: { value: "Ward 1" } });
+    fireEvent.change(screen.getByLabelText("Due date"), { target: { value: "2099-01-01" } });
+    fireEvent.change(screen.getByLabelText("Assign direct work to staff"), { target: { value: "employee-uuid" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create and assign work" }));
+    await waitFor(() => expect(operationsMocks.createEscalation).toHaveBeenCalledWith(expect.objectContaining({ title: "Check oxygen outlet", assignedStaffId: "employee-uuid", department: "Facilities" })));
+  });
+
   it("registers an OPD patient and retrieves it from the reception records", async () => {
     render(<OverviewDashboard />);
     fireEvent.click(screen.getByRole("button", { name: "Reception" }));
