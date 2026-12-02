@@ -75,25 +75,6 @@ begin
 end;
 $$;
 
-create or replace function public.get_active_employee_assignment_directory()
-returns table(id uuid, full_name text, job_title text, department_name text)
-language plpgsql
-stable
-security definer
-set search_path = ''
-as $$
-begin
-  if not private.has_hospital_role(array['owner','admin','facilities','hr','reception','clinical']::text[]) then
-    raise exception 'Not authorized to view the employee assignment directory';
-  end if;
-  return query
-    select e.id, e.full_name, e.job_title, coalesce(e.department_name, '')
-    from public.employees e
-    where e.employment_status = 'active'
-    order by e.full_name;
-end;
-$$;
-
 revoke all on function public.record_inventory_movement(uuid,text,numeric,text) from public, anon;
 grant execute on function public.record_inventory_movement(uuid,text,numeric,text) to authenticated;
 revoke all on function public.review_supply_request(uuid,text) from public, anon;
