@@ -7,13 +7,13 @@
 
 .appShell[data-theme="normal"] {
   color-scheme: light;
-  --deep-navy: #e4edf5;
+  --deep-navy: #f3f6f8;
   --dark-blue: #ffffff;
-  --teal: #167f73;
-  --mint: #b6eee1;
-  --off-white: #0b1724;
-  --blue-grey: #445e72;
-  --muted-blue: #c4d3e1;
+  --teal: #087f72;
+  --mint: #d9f2ea;
+  --off-white: #1b2b38;
+  --blue-grey: #526779;
+  --muted-blue: #d5e0e8;
 }
 
 .brand {
@@ -411,7 +411,7 @@
 }
 
 .appShell[data-theme="normal"] .artCard {
-  background: linear-gradient(145deg, #ffffff, var(--deep-navy));
+  background: linear-gradient(145deg, #ffffff, #edf3f6);
   box-shadow: 0 16px 35px rgb(27 52 84 / 15%);
 }
 
@@ -852,4 +852,66 @@
   .themeSwitch button {
     transition: none;
   }
+}
+
+
+/* Refined light palette: softer canvas, crisp white surfaces and stronger text contrast. */
+.appShell[data-theme="normal"] {
+  --deep-navy: #f3f6f8;
+  --dark-blue: #ffffff;
+  --teal: #087f72;
+  --mint: #d9f2ea;
+  --off-white: #1b2b38;
+  --blue-grey: #526779;
+  --muted-blue: #d5e0e8;
+}
+
+.appShell[data-theme="normal"] .topBar {
+  background: #ffffff;
+  box-shadow: 0 2px 12px rgb(28 53 72 / 5%);
+}
+
+.appShell[data-theme="normal"] .welcomePanel {
+  border-color: #d5e0e8;
+  background:
+    radial-gradient(ellipse at 82% 55%, rgb(8 127 114 / 10%), transparent 36%),
+    linear-gradient(120deg, #ffffff 0%, #edf4f5 100%);
+}
+
+.appShell[data-theme="normal"] .metricCard {
+  border-color: #d5e0e8;
+  background: #ffffff;
+  box-shadow: 0 5px 18px rgb(28 53 72 / 5%);
+}
+
+.appShell[data-theme="normal"] .metricCard:hover {
+  border-color: rgb(8 127 114 / 45%);
+  box-shadow: 0 12px 26px rgb(28 53 72 / 10%);
+}
+
+.appShell[data-theme="normal"] .metricIcon {
+  border-color: rgb(8 127 114 / 15%);
+  background: #e8f5f1;
+}
+
+.appShell[data-theme="normal"] .activeNavItem {
+  border-color: #c6e4dc;
+  background: #e8f5f1;
+  color: #086b61;
+}
+
+.appShell[data-theme="normal"] .themeSwitch button[aria-pressed="true"] {
+  background: #e4f1ed;
+  color: #17483f;
+}
+
+.appShell[data-theme="normal"] .previewNotice {
+  border-color: #c8e5dc;
+  background: #edf7f3;
+}
+
+.appShell[data-theme="normal"] .artPulse {
+  border-color: #d5e0e8;
+  background: #ffffff;
+  box-shadow: 0 5px 15px rgb(28 53 72 / 8%);
 }
