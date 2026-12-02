@@ -909,7 +909,7 @@ export default function EmployeeManagement() {
                           <tr key={row.employee.id}>
                             <th scope="row">
                               <strong>{row.employee.name}</strong>
-                              <span>{row.employee.id}</span>
+                              <span>{row.employee.employeeNumber}</span>
                             </th>
                             {row.records.map((record, index) => (
                               <td
@@ -955,7 +955,7 @@ export default function EmployeeManagement() {
                           <tr key={`${employee.id}-${record.date}`}>
                             <td>{formatDate(record.date)}</td>
                             <th scope="row">{employee.name}</th>
-                            <td>{employee.id}</td>
+                            <td>{employee.employeeNumber}</td>
                             <td>{record.lateArrivalTime || "Not recorded"}</td>
                             <td>{record.lateEntryDetails || "No details entered"}</td>
                           </tr>
@@ -1064,7 +1064,7 @@ export default function EmployeeManagement() {
                   <tbody>
                     {employees.map((employee) => (
                       <tr key={employee.id}>
-                        <td>{employee.id}</td>
+                        <td>{employee.employeeNumber}</td>
                         <th scope="row">{employee.name}</th>
                         <td>{employee.role}</td>
                         <td>{employee.department}</td>
@@ -1099,7 +1099,7 @@ export default function EmployeeManagement() {
                   <tbody>
                     {dailyAttendanceRows.map(({ employee, record }) => (
                       <tr key={employee.id}>
-                        <td>{employee.id}</td>
+                        <td>{employee.employeeNumber}</td>
                         <th scope="row">{employee.name}</th>
                         <td>{employee.department}</td>
                         <td>{record?.status ?? "Unmarked"}</td>
@@ -1135,7 +1135,7 @@ export default function EmployeeManagement() {
                   <tbody>
                     {dailyLeaveRows.map(({ employee, leaveType, status, details }) => (
                       <tr key={`${employee.id}-${leaveType}-${status}`}>
-                        <td>{employee.id}</td>
+                        <td>{employee.employeeNumber}</td>
                         <th scope="row">{employee.name}</th>
                         <td>{leaveType}</td>
                         <td>{status}</td>
@@ -1174,7 +1174,7 @@ export default function EmployeeManagement() {
                     <tbody>
                       {activeEmployees.map((employee) => (
                         <tr key={employee.id}>
-                          <td>{employee.id}</td>
+                          <td>{employee.employeeNumber}</td>
                           <th scope="row">{employee.name}</th>
                           <td>{employee.role}</td>
                           <td>{employee.department}</td>
@@ -1213,7 +1213,7 @@ export default function EmployeeManagement() {
                     {monthlyLateEntries.map(({ employee, record }) => (
                       <tr key={`${employee.id}-${record.date}`}>
                         <td>{formatDate(record.date)}</td>
-                        <td>{employee.id}</td>
+                        <td>{employee.employeeNumber}</td>
                         <th scope="row">{employee.name}</th>
                         <td>{employee.department}</td>
                         <td>{record.lateArrivalTime || "Not recorded"}</td>
@@ -1247,7 +1247,7 @@ export default function EmployeeManagement() {
                   <tbody>
                     {dailyAbsentRows.map(({ employee }) => (
                       <tr key={employee.id}>
-                        <td>{employee.id}</td>
+                        <td>{employee.employeeNumber}</td>
                         <th scope="row">{employee.name}</th>
                         <td>{employee.department}</td>
                         <td>{getShiftName(shifts, employee.shiftId)}</td>
@@ -1315,7 +1315,7 @@ export default function EmployeeManagement() {
                         )
                         .map((employee) => (
                           <option key={employee.id} value={employee.id}>
-                            {employee.name} · {employee.id}
+                            {employee.name} · {employee.employeeNumber}
                           </option>
                         ))}
                     </select>
@@ -1558,7 +1558,7 @@ export default function EmployeeManagement() {
                 <article className={styles.recordRow} key={employee.id}>
                   <div>
                     <strong>{employee.name}</strong>
-                    <span>{employee.id} · {employee.role} · {employee.department}</span>
+                    <span>{employee.employeeNumber} · {employee.role} · {employee.department}</span>
                   </div>
                   <span>{formatAmount(employee.monthlySalary)}</span>
                 </article>
