@@ -269,6 +269,7 @@ describe("hospital overview without seeded demo data", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Facilities" }));
     expect(screen.getByText("No equipment matches this search.")).toBeDefined();
+    fireEvent.click(screen.getByRole("tab", { name: "Supply Requests" }));
     expect(screen.getByText("No supply requests to review.")).toBeDefined();
   });
 
