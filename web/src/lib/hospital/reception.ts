@@ -31,6 +31,7 @@ export type OpdPatientRecord = PatientInput & {
 
 export type AdmissionRecord = PatientInput & {
   id: string;
+  patientNumber: string;
   admissionId: string;
   patientId: string;
   patientNumber: string;
@@ -139,6 +140,7 @@ export async function loadReceptionRecords(): Promise<{
     return {
       ...toPatient(patient),
       id: row.ip_number,
+      patientNumber: patient.patient_number,
       admissionId: row.id,
       patientId: patient.id,
       patientNumber: patient.patient_number,
