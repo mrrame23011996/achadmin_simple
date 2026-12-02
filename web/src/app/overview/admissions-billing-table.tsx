@@ -81,8 +81,33 @@ export default function AdmissionsBillingTable({ admissions, onRefresh, onDischa
   }, [admissionIds]);
 
   useEffect(() => {
-    void refreshBilling();
-  }, [refreshBilling]);
+    let active = true;
+    loadAdmissionBilling(admissionIds)
+      .then((result) => {
+        if (!active) return;
+        setBills(result.bills.map((bill) => ({
+          ...bill,
+          subtotal: Number(bill.subtotal),
+          discount: Number(bill.discount),
+          tax: Number(bill.tax),
+          total_amount: Number(bill.total_amount),
+          items: bill.items.map((item) => ({
+            ...item,
+            quantity: Number(item.quantity),
+            unit_price: Number(item.unit_price),
+            line_total: Number(item.line_total),
+          })),
+        })));
+        setPayments(result.payments.map((payment) => ({ ...payment, amount: Number(payment.amount) })));
+      })
+      .catch((error: unknown) => {
+        if (active) setMessage(error instanceof Error ? error.message : "Unable to load billing records.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [admissionIds]);
 
   const billCountByAdmission = useMemo(() => {
     const map = new Map<string, BillingBill[]>();
