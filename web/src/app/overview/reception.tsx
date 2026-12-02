@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { loadReceptionRecords, registerOpdPatient as saveOpdPatient, registerDirectIpdPatient as saveDirectIpdPatient, admitExistingOpdPatient as saveOpdAdmission, dischargeAdmission as saveDischargeAdmission } from "@/lib/hospital/reception";
-import AdmissionsBillingTable from "./admissions-billing-table";
+import AdmissionBillingTable from "./admission-billing-table";
 import styles from "./reception.module.css";
 
 type PatientDetails = {
@@ -45,13 +45,6 @@ type Discharge = Admission & {
   dischargedAt: string;
 };
 
-type Department = "OPD" | "IPD";
-
-
-type PatientOption = {
-  id: string;
-  name: string;
-};
 
 function readPatientDetails(form: HTMLFormElement): PatientDetails | null {
   const formData = new FormData(form);
