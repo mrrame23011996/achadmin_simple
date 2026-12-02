@@ -73,8 +73,8 @@ export async function loadAdmissionBilling(admissionIds: string[]) {
   }
 
   return {
-    bills: billRows.map((bill) => ({ ...bill, items: itemsByBill.get(bill.id) ?? [] })),
-    payments: (paymentResult.data ?? []) as BillingPayment[],
+    bills: billRows.map((bill) => ({\n      ...bill,\n      subtotal: Number(bill.subtotal),\n      discount: Number(bill.discount),\n      tax: Number(bill.tax),\n      total_amount: Number(bill.total_amount),\n      items: (itemsByBill.get(bill.id) ?? []).map((item) => ({\n        ...item, quantity: Number(item.quantity), unit_price: Number(item.unit_price), line_total: Number(item.line_total),\n      })),\n    })),
+    payments: ((paymentResult.data ?? []) as BillingPayment[]).map((payment) => ({ ...payment, amount: Number(payment.amount) })),
   };
 }
 
