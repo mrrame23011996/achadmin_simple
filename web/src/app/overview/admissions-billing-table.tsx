@@ -16,7 +16,6 @@ type AdmissionRow = {
   admissionId: string;
   patientId: string;
   patientNumber?: string;
-  patientNumber?: string;
   name: string;
   age: number;
   gender: string;
