@@ -48,7 +48,7 @@ const dateTime = (value: string) =>
 export default function AdmissionsBillingTable({ admissions, onRefresh, onDischarge }: Props) {
   const [bills, setBills] = useState<BillingBill[]>([]);
   const [payments, setPayments] = useState<BillingPayment[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [dialog, setDialog] = useState<ActiveDialog>(null);
@@ -56,7 +56,6 @@ export default function AdmissionsBillingTable({ admissions, onRefresh, onDischa
   const admissionIds = useMemo(() => admissions.map((item) => item.admissionId), [admissions]);
 
   const refreshBilling = useCallback(async () => {
-    setLoading(true);
     try {
       const result = await loadAdmissionBilling(admissionIds);
       setBills(result.bills.map((bill) => ({
