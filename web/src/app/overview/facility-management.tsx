@@ -89,8 +89,6 @@ export default function FacilityManagement() {
   const [showEquipmentForm, setShowEquipmentForm] = useState(false);
   const [showSupplyForm, setShowSupplyForm] = useState(false);
   const [message, setMessage] = useState("");
-  const [nextEquipmentNumber, setNextEquipmentNumber] = useState(1004);
-  const [nextSupplyNumber, setNextSupplyNumber] = useState(204);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
