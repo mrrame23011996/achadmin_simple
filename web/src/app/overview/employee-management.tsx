@@ -174,7 +174,7 @@ export default function EmployeeManagement() {
   const [attendanceDate, setAttendanceDate] = useState("2026-12-02");
   const [attendanceMonth, setAttendanceMonth] = useState("2026-12");
   const [attendanceView, setAttendanceView] = useState<"daily" | "monthly">("daily");
-  const [payrollMonth, setPayrollMonth] = useState("2026-11");
+  const [payrollMonth, setPayrollMonth] = useState("");
   const [reportType, setReportType] = useState<ReportType>("employee-directory");
   const [message, setMessage] = useState("");
   const [staffAccessMessage, setStaffAccessMessage] = useState("");
@@ -190,6 +190,9 @@ export default function EmployeeManagement() {
 
   useEffect(() => {
     let active = true;
+    setAttendanceDate(getTodayDateValue());
+    setAttendanceMonth(getCurrentMonthValue());
+    setPayrollMonth(getCurrentMonthValue());
     loadEmployeeWorkspace().then((data) => {
       if (!active) return;
       setEmployees(data.employees); setShifts(data.shifts); setAttendance(data.attendance);
