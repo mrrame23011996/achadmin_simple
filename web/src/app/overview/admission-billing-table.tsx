@@ -94,11 +94,23 @@ export default function AdmissionBillingTable({
   async function addBill(admission: AdmissionRow) {
     const serviceName = window.prompt("Bill item / service name:");
     if (!serviceName?.trim()) return;
-    const amountText = window.prompt("Rate / amount (₹):", "0");
+    const quantityText = window.prompt("Quantity:", "1");
+    if (quantityText === null) return;
+    const quantity = Number(quantityText);
+    const amountText = window.prompt("Rate per unit (₹):", "0");
     if (amountText === null) return;
     const amount = Number(amountText);
-    if (!Number.isFinite(amount) || amount <= 0) {
-      setMessage("Enter a valid bill amount greater than zero.");
+    const discountText = window.prompt("Discount amount (₹):", "0");
+    if (discountText === null) return;
+    const discount = Number(discountText);
+    const taxText = window.prompt("Tax amount (₹):", "0");
+    if (taxText === null) return;
+    const tax = Number(taxText);
+    const subtotal = quantity * amount;
+    if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(amount) || amount < 0 ||
+        !Number.isFinite(discount) || discount < 0 || discount > subtotal ||
+        !Number.isFinite(tax) || tax < 0 || subtotal - discount + tax <= 0) {
+      setMessage("Check quantity, rate, discount and tax. The final bill total must be greater than zero.");
       return;
     }
     setBusyId(admission.admissionId);
@@ -108,10 +120,10 @@ export default function AdmissionBillingTable({
         patientId: admission.patientId,
         admissionId: admission.admissionId,
         serviceName: serviceName.trim(),
-        quantity: 1,
+        quantity,
         unitPrice: amount,
-        discount: 0,
-        tax: 0,
+        discount,
+        tax,
       });
       await refreshBilling();
       setMessage(`Bill ${String(result.bill_number)} created successfully.`);
@@ -328,8 +340,16 @@ export default function AdmissionBillingTable({
                       );
                     })}
                     <div style={{ color: "var(--blue-grey)", fontSize: 10, marginTop: 5 }}>
-                      Advance: {currency.format(advanceTotal)}
+                      Advance collected: {currency.format(advanceTotal)}
                     </div>
+                    {payments
+                      .filter((payment) => payment.admission_id === admission.admissionId)
+                      .slice(0, 3)
+                      .map((payment) => (
+                        <div key={payment.id} style={{ marginTop: 4, color: "var(--blue-grey)", fontSize: 10 }}>
+                          {payment.receipt_number} · {payment.payment_type} · {currency.format(payment.amount)}
+                        </div>
+                      ))}
                   </td>
                   <td style={{ ...td, minWidth: 150 }}>
                     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center" }}>
