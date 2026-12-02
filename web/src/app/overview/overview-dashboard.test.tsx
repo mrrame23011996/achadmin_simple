@@ -642,7 +642,7 @@ describe("hospital overview", () => {
       screen.getByRole("heading", { name: "Patient reception" }),
     ).toBeDefined();
     expect(
-      await screen.findByText(/RECORDS/),
+      await screen.findByText("LIVE RECORDS"),
     ).toBeDefined();
   });
 
