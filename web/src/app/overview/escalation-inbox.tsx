@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { assignEscalation, createEscalation, loadEscalationWorkspace, toggleEscalationCompletion } from "@/lib/hospital/operations";
 import styles from "./escalation-inbox.module.css";
 
 type Seriousness = "Critical" | "High" | "Medium" | "Low";
@@ -66,7 +67,7 @@ type Escalation = {
   assignedStaffId?: string;
 };
 
-const staffDirectory: { id: string; name: string; role: string }[] = [];
+const staffDirectoryInitial: { id: string; name: string; role: string }[] = [];
 
 const initialEscalations: Escalation[] = [];
 
@@ -85,6 +86,7 @@ const seriousnessClassNames: Record<Seriousness, string> = {
 
 export default function EscalationInbox() {
   const [escalations, setEscalations] = useState(initialEscalations);
+  const [staffDirectory, setStaffDirectory] = useState(staffDirectoryInitial);
   const [assignmentDrafts, setAssignmentDrafts] = useState<Record<string, string>>({});
   const [showAssignmentForm, setShowAssignmentForm] = useState(false);
   const [search, setSearch] = useState("");
@@ -93,7 +95,18 @@ export default function EscalationInbox() {
     "All",
   );
   const [message, setMessage] = useState("");
-  const [nextWorkNumber, setNextWorkNumber] = useState(1);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    loadEscalationWorkspace().then((data) => {
+      if (!active) return;
+      setEscalations(data.escalations); setStaffDirectory(data.staffDirectory);
+    }).catch((error: unknown) => {
+      if (active) setMessage(error instanceof Error ? error.message : "Unable to load escalation records.");
+    }).finally(() => { if (active) setIsLoading(false); });
+    return () => { active = false; };
+  }, []);
 
   const filteredEscalations = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -126,113 +139,40 @@ export default function EscalationInbox() {
     (item) => item.status === "Completed",
   ).length;
 
-  function createDirectWork(event: FormEvent<HTMLFormElement>) {
+  async function createDirectWork(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const formData = new FormData(form);
-    const title = String(formData.get("title") ?? "").trim();
-    const description = String(formData.get("description") ?? "").trim();
-    const department = String(formData.get("department") ?? "").trim();
-    const location = String(formData.get("location") ?? "").trim();
-    const seriousnessValue = String(formData.get("seriousness") ?? "");
-    const dueDate = String(formData.get("dueDate") ?? "");
-    const assignedStaffId = String(formData.get("assignedStaffId") ?? "");
-    const assignedStaff = staffDirectory.find(
-      (staff) => staff.id === assignedStaffId,
-    );
-    const status = getDueStatus(dueDate);
-
-    if (
-      !title ||
-      !description ||
-      !department ||
-      !location ||
-      !isSeriousness(seriousnessValue) ||
-      !status ||
-      !assignedStaff
-    ) {
-      setMessage("Complete all work details and choose a staff member.");
-      return;
-    }
-
-    const workId = `WORK-${String(nextWorkNumber).padStart(4, "0")}`;
-    setEscalations((current) => [
-      {
-        id: workId,
-        origin: "Owner assignment",
-        title,
-        description,
-        department,
-        location,
-        reportedBy: "Hospital owner",
-        reportedAt: "Just now",
-        dueAt: `Due ${formatDueDate(dueDate)}`,
-        seriousness: seriousnessValue,
-        status,
-        assignedStaffId: assignedStaff.id,
-      },
-      ...current,
-    ]);
-    setNextWorkNumber((current) => current + 1);
-    setAssignmentDrafts((current) => ({
-      ...current,
-      [workId]: assignedStaff.id,
-    }));
-    setSearch("");
-    setStatusFilter("All");
-    setSeriousnessFilter("All");
-    setShowAssignmentForm(false);
-    setMessage(
-      `${workId} was created and assigned to ${assignedStaff.name}. Staff-app notifications are not connected in this preview.`,
-    );
-    form.reset();
+    const form=event.currentTarget; const formData=new FormData(form);
+    const title=String(formData.get("title")??"").trim(); const description=String(formData.get("description")??"").trim();
+    const department=String(formData.get("department")??"").trim(); const location=String(formData.get("location")??"").trim();
+    const seriousnessValue=String(formData.get("seriousness")??""); const dueDate=String(formData.get("dueDate")??"");
+    const assignedStaffId=String(formData.get("assignedStaffId")??""); const assignedStaff=staffDirectory.find((staff)=>staff.id===assignedStaffId);
+    if(!title||!description||!department||!location||!isSeriousness(seriousnessValue)||!getDueStatus(dueDate)||!assignedStaff){setMessage("Complete all work details and choose an active staff member.");return;}
+    try {
+      await createEscalation({title,description,department,location,seriousness:seriousnessValue,dueDate,assignedStaffId});
+      const data=await loadEscalationWorkspace(); setEscalations(data.escalations); setStaffDirectory(data.staffDirectory);
+      setSearch(""); setStatusFilter("All"); setSeriousnessFilter("All"); setShowAssignmentForm(false);
+      setMessage("Work was saved and assigned in Supabase."); form.reset();
+    } catch(error){setMessage(error instanceof Error?error.message:"Unable to create escalation.");}
   }
 
-  function assignWork(escalation: Escalation) {
-    const staffId =
-      assignmentDrafts[escalation.id] ?? escalation.assignedStaffId ?? "";
-    const assignee = staffDirectory.find((staff) => staff.id === staffId);
-    if (!assignee) {
-      setMessage("Select a staff member before assigning this escalation.");
-      return;
-    }
-
-    setEscalations((current) =>
-      current.map((item) =>
-        item.id === escalation.id
-          ? { ...item, assignedStaffId: assignee.id }
-          : item,
-      ),
-    );
-    setMessage(
-      `${assignee.name} was assigned ${escalation.id}. Staff-app notifications are not connected in this preview.`,
-    );
+  async function assignWork(escalation: Escalation) {
+    const staffId=assignmentDrafts[escalation.id]??escalation.assignedStaffId??"";
+    const assignee=staffDirectory.find((staff)=>staff.id===staffId);
+    if(!assignee){setMessage("Select an active staff member before assigning this escalation.");return;}
+    try {
+      await assignEscalation(escalation.id,assignee.id);
+      setEscalations((current)=>current.map((item)=>item.id===escalation.id?{...item,assignedStaffId:assignee.id}:item));
+      setMessage(`${assignee.name} was assigned ${escalation.id}.`);
+    } catch(error){setMessage(error instanceof Error?error.message:"Unable to assign escalation.");}
   }
 
-  function updateStatus(escalation: Escalation) {
-    const nextStatus: ResolutionStatus =
-      escalation.status === "Completed"
-        ? escalation.statusBeforeCompletion ?? "Due"
-        : "Completed";
-    const statusBeforeCompletion =
-      escalation.status === "Completed" ? undefined : escalation.status;
-    setEscalations((current) =>
-      current.map((item) =>
-        item.id === escalation.id
-          ? {
-              ...item,
-              status: nextStatus,
-              statusBeforeCompletion:
-                nextStatus === "Completed"
-                  ? statusBeforeCompletion
-                  : undefined,
-            }
-          : item,
-      ),
-    );
-    setMessage(
-      `${escalation.id} marked ${nextStatus.toLowerCase()}.`,
-    );
+  async function updateStatus(escalation: Escalation) {
+    try {
+      await toggleEscalationCompletion({id:escalation.id,status:escalation.status,statusBeforeCompletion:escalation.statusBeforeCompletion});
+      const nextStatus=escalation.status==="Completed"?(escalation.statusBeforeCompletion??"Due"):"Completed";
+      setEscalations((current)=>current.map((item)=>item.id===escalation.id?{...item,status:nextStatus,statusBeforeCompletion:nextStatus==="Completed"?escalation.status:undefined}:item));
+      setMessage(`${escalation.id} marked ${nextStatus.toLowerCase()}.`);
+    } catch(error){setMessage(error instanceof Error?error.message:"Unable to update escalation status.");}
   }
 
   return (
@@ -256,10 +196,11 @@ export default function EscalationInbox() {
           >
             {showAssignmentForm ? "Cancel" : "Assign other work"}
           </button>
-          <span className={styles.previewBadge}>PREVIEW</span>
+          <span className={styles.previewBadge}>LIVE RECORDS</span>
         </div>
       </header>
 
+      {isLoading && <p className={styles.actionMessage} role="status">Loading escalation records from Supabase…</p>}
       <section className={styles.summaryGrid} aria-label="Escalation summary">
         <article className={styles.summaryCard}>
           <span>Due</span>
@@ -535,10 +476,7 @@ export default function EscalationInbox() {
         </div>
       </section>
 
-      <p className={styles.previewNote}>
-        Sample reports and assignments are local preview data. Staff-app submissions
-        and notifications require a shared backend and notification integration.
-      </p>
+      <p className={styles.previewNote}>Owner-created escalations, assignments, status changes and audit events are saved in Supabase. Staff self-service reporting and push notifications are not yet connected.</p>
     </div>
   );
 }
