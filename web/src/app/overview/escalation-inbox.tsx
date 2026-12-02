@@ -66,7 +66,7 @@ type Escalation = {
   assignedStaffId?: string;
 };
 
-const staffDirectory = [];
+const staffDirectory: { id: string; name: string; role: string }[] = [];
 
 const initialEscalations: Escalation[] = [];
 
