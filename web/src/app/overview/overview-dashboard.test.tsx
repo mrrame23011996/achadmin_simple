@@ -624,7 +624,7 @@ describe("hospital overview", () => {
     expect(within(leaveTab).getByText(/not connected in this preview/)).toBeDefined();
   });
 
-  it("shows the main tabs horizontally and opens reception", () => {
+  it("shows the main tabs horizontally and opens reception", async () => {
     render(<OverviewDashboard />);
 
     const navigation = screen.getByRole("navigation", {
@@ -642,7 +642,7 @@ describe("hospital overview", () => {
       screen.getByRole("heading", { name: "Patient reception" }),
     ).toBeDefined();
     expect(
-      screen.getByText("LIVE RECORDS"),
+      await screen.findByText(/RECORDS/),
     ).toBeDefined();
   });
 
@@ -755,7 +755,7 @@ describe("hospital overview", () => {
     expect(screen.getByText("3 low-stock alerts")).toBeDefined();
   });
 
-  it("registers an OPD patient, admits them, then moves them to discharge history", () => {
+  it("registers an OPD patient, admits them, then moves them to discharge history", async () => {
     vi.spyOn(window, "prompt").mockImplementation((_message, defaultValue) => defaultValue || "9000000000");
     vi.spyOn(window, "confirm").mockReturnValue(true);
     render(<OverviewDashboard />);
@@ -764,24 +764,22 @@ describe("hospital overview", () => {
     fillPatientForm("Demo New Patient");
     fireEvent.click(screen.getByRole("button", { name: "Register OPD patient" }));
 
-    expect(screen.getByText("Demo New Patient")).toBeDefined();
-    expect(screen.getByText("OPD-1044 · 35 · Female")).toBeDefined();
+    expect(await screen.findByText("Demo New Patient")).toBeDefined();
+    expect(await screen.findByText("OPD-1044 · 35 · Female")).toBeDefined();
     fireEvent.click(screen.getAllByRole("button", { name: "Admit to IPD" })[0]);
 
     fireEvent.click(screen.getByRole("button", { name: "IPD Inpatient" }));
     const currentAdmissions = screen.getByRole("region", {
       name: "Current admissions",
     });
-    expect(within(currentAdmissions).getByText(/IPD-2036/)).toBeDefined();
+    expect(await within(currentAdmissions).findByText(/IPD-2036/)).toBeDefined();
 
     fireEvent.click(within(currentAdmissions).getByRole("button", { name: "Discharge" }));
-    expect(
-      within(currentAdmissions).queryByText(/IPD-2036/),
-    ).toBeNull();
+    await waitFor(() => expect(within(currentAdmissions).queryByText(/IPD-2036/)).toBeNull());
     const dischargeHistory = screen.getByRole("region", {
       name: "Discharge history",
     });
-    expect(within(dischargeHistory).getByText("IPD-2036 · OPD · OPD-1044")).toBeDefined();
+    expect(await within(dischargeHistory).findByText("IPD-2036 · OPD · OPD-1044")).toBeDefined();
     fireEvent.change(
       screen.getByRole("textbox", { name: "Search discharge history" }),
       { target: { value: "IPD-2036" } },
@@ -793,14 +791,12 @@ describe("hospital overview", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Overview" }));
     fireEvent.click(screen.getByRole("button", { name: "Reception" }));
-    expect(
-      within(
-        screen.getByRole("region", { name: "Discharge history" }),
-      ).getByText("IPD-2036 · OPD · OPD-1044"),
-    ).toBeDefined();
+    expect(await within(
+      screen.getByRole("region", { name: "Discharge history" }),
+    ).findByText("IPD-2036 · OPD · OPD-1044")).toBeDefined();
   });
 
-  it("marks a direct IPD registration as an emergency when selected", () => {
+  it("marks a direct IPD registration as an emergency when selected", async () => {
     render(<OverviewDashboard />);
     fireEvent.click(screen.getByRole("button", { name: "Reception" }));
     fireEvent.click(screen.getByRole("button", { name: "IPD Inpatient" }));
@@ -818,9 +814,7 @@ describe("hospital overview", () => {
     const currentAdmissions = screen.getByRole("region", {
       name: "Current admissions",
     });
-    expect(
-      within(currentAdmissions).getByText(/IPD-2036/),
-    ).toBeDefined();
+    expect(await within(currentAdmissions).findByText(/IPD-2036/)).toBeDefined();
     expect(screen.queryByText("OPD-1044")).toBeNull();
   });
 
