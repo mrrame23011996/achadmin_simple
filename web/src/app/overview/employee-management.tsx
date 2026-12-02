@@ -41,6 +41,8 @@ type AttendanceRecord = {
 
 type LeaveStatus = "Pending" | "Approved" | "Declined";
 
+type PayrollRun = { id: string; month: string; status: "draft" | "approved" | "paid"; totalGross: number; createdAt: string };
+
 type LeaveRequest = {
   id: string;
   employeeId: string;
@@ -164,6 +166,7 @@ export default function EmployeeManagement() {
   const [shifts, setShifts] = useState(initialShifts);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [leaveRequests, setLeaveRequests] = useState(initialLeaveRequests);
+  const [payrollRuns, setPayrollRuns] = useState<PayrollRun[]>([]);
   const [staffAccessAccounts, setStaffAccessAccounts] = useState(
     initialStaffAccessAccounts,
   );
@@ -187,7 +190,7 @@ export default function EmployeeManagement() {
     loadEmployeeWorkspace().then((data) => {
       if (!active) return;
       setEmployees(data.employees); setShifts(data.shifts); setAttendance(data.attendance);
-      setLeaveRequests(data.leaveRequests); setStaffAccessAccounts(data.staffAccessAccounts);
+      setLeaveRequests(data.leaveRequests); setStaffAccessAccounts(data.staffAccessAccounts); setPayrollRuns(data.payrollRuns);
     }).catch((error: unknown) => {
       if (active) setMessage(error instanceof Error ? error.message : "Unable to load employee records.");
     }).finally(() => { if (active) setIsLoading(false); });
@@ -1571,6 +1574,16 @@ export default function EmployeeManagement() {
                   <span>{formatAmount(employee.monthlySalary)}</span>
                 </article>
               ))}
+            </div>
+            <h3>Saved payroll runs</h3>
+            <div className={styles.recordList}>
+              {payrollRuns.map((run) => (
+                <article className={styles.recordRow} key={run.id}>
+                  <div><strong>{new Intl.DateTimeFormat("en", { month: "long", year: "numeric" }).format(new Date(`${run.month}-01T00:00:00`))}</strong><span>{run.status.toUpperCase()} · {new Date(run.createdAt).toLocaleDateString("en-IN")}</span></div>
+                  <span>{formatAmount(run.totalGross)}</span>
+                </article>
+              ))}
+              {!payrollRuns.length && <p>No payroll runs have been saved yet.</p>}
             </div>
             <p className={styles.previewNote}>Draft payroll is saved in Supabase using base salary only. Tax, deductions, overtime, attendance adjustments, and statutory rules are not calculated. Review and approve payroll under your hospital policy before payment.</p>
           </>
