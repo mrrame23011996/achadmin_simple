@@ -243,124 +243,16 @@ export default function EmployeeManagement() {
 
   function createStaffAccessAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const formData = new FormData(form);
-    const employeeId = String(formData.get("employeeId") ?? "");
-    const username = String(formData.get("username") ?? "").trim();
-    const password = String(formData.get("password") ?? "");
-    const employee = employees.find(
-      (candidate) => candidate.id === employeeId && candidate.active,
-    );
-
-    if (!employee) {
-      setStaffAccessMessage("Choose an active employee without a staff account.");
-      return;
-    }
-    if (!/^[a-zA-Z0-9._-]{3,30}$/.test(username)) {
-      setStaffAccessMessage(
-        "Use a username with 3–30 letters, numbers, dots, underscores, or hyphens.",
-      );
-      return;
-    }
-    if (
-      staffAccessAccounts.some(
-        (account) => account.username.toLowerCase() === username.toLowerCase(),
-      )
-    ) {
-      setStaffAccessMessage("That username is already assigned.");
-      return;
-    }
-    if (password.length < 8) {
-      setStaffAccessMessage("Use a temporary password with at least 8 characters.");
-      return;
-    }
-    if (staffAccessAccounts.some((account) => account.employeeId === employeeId)) {
-      setStaffAccessMessage("This employee already has staff access.");
-      return;
-    }
-
-    setStaffAccessAccounts((current) => [
-      ...current,
-      {
-        employeeId,
-        username,
-        status: "Awaiting first login",
-        passwordConfigured: true,
-        passwordResetCount: 0,
-      },
-    ]);
-    setStaffAccessMessage(
-      `${username} was assigned to ${employee.name}. The password is not stored in this preview.`,
-    );
-    form.reset();
-    setShowStaffAccessForm(false);
+    setStaffAccessMessage("Staff account provisioning is not connected to Supabase Auth. No username or password was created.");
   }
 
-  function approveFirstLogin(employeeId: string) {
-    const account = staffAccessAccounts.find(
-      (candidate) => candidate.employeeId === employeeId,
-    );
-    const employee = employees.find((candidate) => candidate.id === employeeId);
-    if (
-      !account ||
-      account.status !== "Approval requested" ||
-      !employee?.active
-    ) {
-      setStaffAccessMessage("Only an active employee's pending request can be approved.");
-      return;
-    }
-
-    setStaffAccessAccounts((current) =>
-      current.map((candidate) =>
-        candidate.employeeId === employeeId
-          ? { ...candidate, status: "Approved" }
-          : candidate,
-      ),
-    );
-    setStaffAccessMessage(
-      `${account.username}'s one-time first-login approval is complete.`,
-    );
+  function approveFirstLogin(_employeeId: string) {
+    setStaffAccessMessage("First-login approval is not connected to Supabase Auth.");
   }
 
-  function resetStaffPassword(event: FormEvent<HTMLFormElement>, employeeId: string) {
+  function resetStaffPassword(event: FormEvent<HTMLFormElement>, _employeeId: string) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const formData = new FormData(form);
-    const password = String(formData.get("newPassword") ?? "");
-    const confirmation = String(formData.get("confirmPassword") ?? "");
-    const account = staffAccessAccounts.find(
-      (candidate) => candidate.employeeId === employeeId,
-    );
-
-    if (!account) {
-      setStaffAccessMessage("Staff account was not found.");
-      return;
-    }
-    if (password.length < 8) {
-      setStaffAccessMessage("Use a new password with at least 8 characters.");
-      return;
-    }
-    if (password !== confirmation) {
-      setStaffAccessMessage("The new password and confirmation do not match.");
-      return;
-    }
-
-    setStaffAccessAccounts((current) =>
-      current.map((candidate) =>
-        candidate.employeeId === employeeId
-          ? {
-              ...candidate,
-              passwordConfigured: true,
-              passwordResetCount: candidate.passwordResetCount + 1,
-            }
-          : candidate,
-      ),
-    );
-    setStaffAccessMessage(
-      `Owner password reset recorded for ${account.username}. Passwords are not stored in this preview.`,
-    );
-    form.reset();
-    setResetPasswordFor(null);
+    setStaffAccessMessage("Password reset is not connected to Supabase Auth. No password was changed.");
   }
 
   async function addShift(event: FormEvent<HTMLFormElement>) {
