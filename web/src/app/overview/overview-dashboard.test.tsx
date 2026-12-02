@@ -124,6 +124,28 @@ const receptionMocks = vi.hoisted(() => {
   return { state, reset, loadReceptionRecords, registerOpdPatient, registerDirectIpdPatient, admitExistingOpdPatient, dischargeAdmission };
 });
 
+const operationsMocks = vi.hoisted(() => ({
+  loadEmployeeWorkspace: vi.fn(async () => ({ employees: [], shifts: [], attendance: [], leaveRequests: [], staffAccessAccounts: [] })),
+  saveEmployeeRecord: vi.fn(async () => undefined),
+  saveShift: vi.fn(async () => undefined),
+  saveAttendance: vi.fn(async () => undefined),
+  saveLeaveDecision: vi.fn(async () => undefined),
+  setEmployeeActive: vi.fn(async () => undefined),
+  createPayrollDraft: vi.fn(async () => "payroll-run-id"),
+  loadFacilityWorkspace: vi.fn(async () => ({ equipment: [], supplies: [], supplyRequests: [] })),
+  createEquipment: vi.fn(async () => undefined),
+  changeEquipmentStatus: vi.fn(async () => undefined),
+  createSupply: vi.fn(async () => undefined),
+  restockInventory: vi.fn(async () => undefined),
+  decideSupplyRequest: vi.fn(async () => undefined),
+  loadEscalationWorkspace: vi.fn(async () => ({ escalations: [], staffDirectory: [] })),
+  createEscalation: vi.fn(async () => undefined),
+  assignEscalation: vi.fn(async () => undefined),
+  toggleEscalationCompletion: vi.fn(async () => undefined),
+}));
+
+vi.mock("@/lib/hospital/operations", () => operationsMocks);
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace, refresh }),
 }));
@@ -165,6 +187,7 @@ afterEach(() => {
   billingMocks.createAdmissionBill.mockClear();
   billingMocks.recordAdmissionPayment.mockClear();
   billingMocks.updateAdmissionPatient.mockClear();
+  Object.values(operationsMocks).forEach((mock) => mock.mockClear());
   vi.restoreAllMocks();
 });
 
@@ -271,6 +294,25 @@ describe("hospital overview without seeded demo data", () => {
     expect(screen.getByText("No equipment matches this search.")).toBeDefined();
     fireEvent.click(screen.getByRole("tab", { name: "Supply Requests" }));
     expect(screen.getByText("No supply requests to review.")).toBeDefined();
+  });
+
+  it("saves employee and shift changes through Supabase operations", async () => {
+    render(<OverviewDashboard />);
+    fireEvent.click(screen.getByRole("button", { name: "Employees" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add employee" }));
+    fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Test Staff" } });
+    fireEvent.change(screen.getByLabelText("Role"), { target: { value: "Nurse" } });
+    fireEvent.change(screen.getByLabelText("Department"), { target: { value: "Nursing" } });
+    fireEvent.change(screen.getByLabelText("Monthly salary (local currency)"), { target: { value: "25000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add employee", exact: true }));
+    await waitFor(() => expect(operationsMocks.saveEmployeeRecord).toHaveBeenCalledWith(expect.objectContaining({ name: "Test Staff", role: "Nurse", department: "Nursing", monthlySalary: 25000 })));
+
+    fireEvent.click(screen.getByRole("tab", { name: "Shifts" }));
+    fireEvent.change(screen.getByLabelText("Shift name"), { target: { value: "Night" } });
+    fireEvent.change(screen.getByLabelText("Start time"), { target: { value: "20:00" } });
+    fireEvent.change(screen.getByLabelText("End time"), { target: { value: "08:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create custom shift" }));
+    await waitFor(() => expect(operationsMocks.saveShift).toHaveBeenCalledWith({ name: "Night", startTime: "20:00", endTime: "08:00" }));
   });
 
   it("registers an OPD patient and retrieves it from the reception records", async () => {
