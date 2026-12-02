@@ -132,7 +132,7 @@ type TestEmployee = {
 };
 
 const operationsMocks = vi.hoisted(() => ({
-  loadEmployeeWorkspace: vi.fn(async () => ({ employees: [] as TestEmployee[], shifts: [] as Array<{id:string;name:string;startTime:string;endTime:string}>, attendance: [] as Array<{employeeId:string;date:string;status:string;lateArrivalTime:string;lateEntryDetails:string}>, leaveRequests: [] as Array<{id:string;employeeId:string;leaveType:string;startDate:string;endDate:string;reason:string;status:string}>, staffAccessAccounts: [] as Array<{employeeId:string;username:string;status:string;passwordConfigured:boolean;passwordResetCount:number}> })),
+  loadEmployeeWorkspace: vi.fn(async () => ({ employees: [] as TestEmployee[], shifts: [] as Array<{id:string;name:string;startTime:string;endTime:string}>, attendance: [] as Array<{employeeId:string;date:string;status:string;lateArrivalTime:string;lateEntryDetails:string}>, leaveRequests: [] as Array<{id:string;employeeId:string;leaveType:string;startDate:string;endDate:string;reason:string;status:string}>, staffAccessAccounts: [] as Array<{employeeId:string;username:string;status:string;passwordConfigured:boolean;passwordResetCount:number}>, payrollRuns: [] as Array<{id:string;month:string;status:"draft"|"approved"|"paid";totalGross:number;createdAt:string}> })),
   saveEmployeeRecord: vi.fn(async () => undefined),
   saveShift: vi.fn(async () => undefined),
   saveAttendance: vi.fn(async () => undefined),
@@ -325,7 +325,7 @@ describe("hospital overview without seeded demo data", () => {
   it("persists attendance and creates a monthly payroll draft", async () => {
     operationsMocks.loadEmployeeWorkspace.mockResolvedValue({
       employees: [{ id: "employee-uuid", employeeNumber: "EMP-TEST-1", name: "Test Staff", role: "Nurse", department: "Nursing", shiftId: null, email: "", phone: "", monthlySalary: 25000, active: true }],
-      shifts: [], attendance: [], leaveRequests: [], staffAccessAccounts: [],
+      shifts: [], attendance: [], leaveRequests: [], staffAccessAccounts: [], payrollRuns: [],
     });
     render(<OverviewDashboard />);
     fireEvent.click(screen.getByRole("button", { name: "Employees" }));
