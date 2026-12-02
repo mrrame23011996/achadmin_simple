@@ -171,8 +171,6 @@ export default function EmployeeManagement() {
   const [reportType, setReportType] = useState<ReportType>("employee-directory");
   const [message, setMessage] = useState("");
   const [staffAccessMessage, setStaffAccessMessage] = useState("");
-  const [nextEmployeeNumber, setNextEmployeeNumber] = useState(1005);
-  const [nextShiftNumber, setNextShiftNumber] = useState(101);
   const [isLoading, setIsLoading] = useState(true);
   const [isSavingPayroll, setIsSavingPayroll] = useState(false);
 
@@ -246,12 +244,14 @@ export default function EmployeeManagement() {
     setStaffAccessMessage("Staff account provisioning is not connected to Supabase Auth. No username or password was created.");
   }
 
-  function approveFirstLogin(_employeeId: string) {
+  function approveFirstLogin(employeeId: string) {
+    void employeeId;
     setStaffAccessMessage("First-login approval is not connected to Supabase Auth.");
   }
 
-  function resetStaffPassword(event: FormEvent<HTMLFormElement>, _employeeId: string) {
+  function resetStaffPassword(event: FormEvent<HTMLFormElement>, employeeId: string) {
     event.preventDefault();
+    void employeeId;
     setStaffAccessMessage("Password reset is not connected to Supabase Auth. No password was changed.");
   }
 
