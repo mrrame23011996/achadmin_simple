@@ -191,7 +191,7 @@ export async function loadEscalationWorkspace() {
   ]);
   [escalations,employees].forEach((r)=>throwIfError(r.error));
   return {
-    escalations:(escalations.data as EscalationRow[]).map(escalationMap),
+    escalations:((escalations.data ?? []) as EscalationRow[]).map(escalationMap),
     staffDirectory:((employees.data ?? []) as Array<{id:string;full_name:string;job_title:string}>).map((r)=>({id:r.id,name:r.full_name,role:r.job_title})),
   };
 }
