@@ -140,16 +140,19 @@ export async function updateAdmissionPatient(input: {
   phone: string;
   address: string;
 }) {
-  const { error } = await createClient()
+  const { data, error } = await createClient()
     .from("patients")
     .update({
-      full_name: input.name,
+      full_name: input.name.trim(),
       age: input.age,
-      gender: input.gender,
-      phone: input.phone || null,
-      address: input.address,
+      gender: input.gender.trim(),
+      phone: input.phone.trim() || null,
+      address: input.address.trim(),
       updated_at: new Date().toISOString(),
     })
-    .eq("id", input.patientId);
+    .eq("id", input.patientId)
+    .select("id")
+    .single();
   fail(error);
+  if (!data) throw new Error("Patient record was not updated.");
 }
