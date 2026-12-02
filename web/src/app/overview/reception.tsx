@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { loadReceptionRecords, registerOpdPatient as saveOpdPatient, registerDirectIpdPatient as saveDirectIpdPatient, admitExistingOpdPatient as saveOpdAdmission, dischargeAdmission as saveDischargeAdmission } from "@/lib/hospital/reception";
-import AdmissionBillingTable from "./admission-billing-table";
+import AdmissionsBillingTable from "./admissions-billing-table";
 import styles from "./reception.module.css";
 
 type PatientDetails = {
@@ -385,7 +385,6 @@ export default function ReceptionDesk() {
 
   useEffect(() => {
     let active = true;
-    setIsLoading(true);
     loadReceptionRecords()
       .then((records) => {
         if (!active) return;
