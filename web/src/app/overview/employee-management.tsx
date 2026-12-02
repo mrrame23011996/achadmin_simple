@@ -1,10 +1,12 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { createPayrollDraft, loadEmployeeWorkspace, saveAttendance, saveEmployeeRecord, saveLeaveDecision, saveShift, setEmployeeActive } from "@/lib/hospital/operations";
 import styles from "./employee-management.module.css";
 
 type Employee = {
   id: string;
+  employeeNumber: string;
   name: string;
   role: string;
   department: string;
@@ -171,6 +173,20 @@ export default function EmployeeManagement() {
   const [staffAccessMessage, setStaffAccessMessage] = useState("");
   const [nextEmployeeNumber, setNextEmployeeNumber] = useState(1005);
   const [nextShiftNumber, setNextShiftNumber] = useState(101);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSavingPayroll, setIsSavingPayroll] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    loadEmployeeWorkspace().then((data) => {
+      if (!active) return;
+      setEmployees(data.employees); setShifts(data.shifts); setAttendance(data.attendance);
+      setLeaveRequests(data.leaveRequests); setStaffAccessAccounts(data.staffAccessAccounts);
+    }).catch((error: unknown) => {
+      if (active) setMessage(error instanceof Error ? error.message : "Unable to load employee records.");
+    }).finally(() => { if (active) setIsLoading(false); });
+    return () => { active = false; };
+  }, []);
 
   const filteredEmployees = useMemo(() => {
     const query = employeeSearch.trim().toLowerCase();
@@ -201,7 +217,7 @@ export default function EmployeeManagement() {
       }).format(new Date(`${payrollMonth}-01T00:00:00`))
     : "Select a month";
 
-  function saveEmployee(event: FormEvent<HTMLFormElement>) {
+  async function saveEmployee(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const formData = new FormData(form);
@@ -213,58 +229,16 @@ export default function EmployeeManagement() {
     const phone = String(formData.get("phone") ?? "").trim();
     const salaryValue = String(formData.get("monthlySalary") ?? "").trim();
     const monthlySalary = Number(salaryValue);
-
-    if (
-      !name ||
-      !role ||
-      !department ||
-      (shiftId && !shifts.some((shift) => shift.id === shiftId)) ||
-      !salaryValue ||
-      !Number.isFinite(monthlySalary) ||
-      monthlySalary <= 0
-    ) {
-      setMessage("Enter the employee details and a salary greater than zero.");
-      return;
+    if (!name || !role || !department || (shiftId && !shifts.some((shift) => shift.id === shiftId)) || !salaryValue || !Number.isFinite(monthlySalary) || monthlySalary <= 0) {
+      setMessage("Enter the employee details and a salary greater than zero."); return;
     }
-
-    if (editingEmployeeId) {
-      setEmployees((current) =>
-        current.map((employee) =>
-          employee.id === editingEmployeeId
-            ? {
-                ...employee,
-                name,
-                role,
-                department,
-                shiftId: shiftId || null,
-                email,
-                phone,
-                monthlySalary,
-              }
-            : employee,
-        ),
-      );
-      setMessage(`${name}'s employee record was updated.`);
-    } else {
-      const employee: Employee = {
-        id: `EMP-${nextEmployeeNumber}`,
-        name,
-        role,
-        department,
-        shiftId: shiftId || null,
-        email,
-        phone,
-        monthlySalary,
-        active: true,
-      };
-      setEmployees((current) => [employee, ...current]);
-      setNextEmployeeNumber((current) => current + 1);
-      setMessage(`${name} was added to the employee directory.`);
-    }
-
-    form.reset();
-    setShowEmployeeForm(false);
-    setEditingEmployeeId(null);
+    try {
+      await saveEmployeeRecord({ id: editingEmployeeId ?? undefined, name, role, department, shiftId: shiftId || null, email, phone, monthlySalary, active: selectedEmployee?.active ?? true });
+      const data = await loadEmployeeWorkspace();
+      setEmployees(data.employees); setShifts(data.shifts);
+      setMessage(editingEmployeeId ? `${name}'s employee record was updated.` : `${name} was added to the employee directory.`);
+      form.reset(); setShowEmployeeForm(false); setEditingEmployeeId(null);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Unable to save employee."); }
   }
 
   function createStaffAccessAccount(event: FormEvent<HTMLFormElement>) {
@@ -389,111 +363,50 @@ export default function EmployeeManagement() {
     setResetPasswordFor(null);
   }
 
-  function addShift(event: FormEvent<HTMLFormElement>) {
+  async function addShift(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const formData = new FormData(form);
+    const form = event.currentTarget; const formData = new FormData(form);
     const name = String(formData.get("name") ?? "").trim();
-    const startTime = String(formData.get("startTime") ?? "");
-    const endTime = String(formData.get("endTime") ?? "");
-
-    if (!name || !startTime || !endTime || startTime === endTime) {
-      setMessage("Enter a shift name and different start and end times.");
-      return;
-    }
-
-    if (
-      shifts.some((shift) => shift.name.toLowerCase() === name.toLowerCase())
-    ) {
-      setMessage("A shift with this name already exists.");
-      return;
-    }
-
-    const newShift: Shift = {
-      id: `SHIFT-${nextShiftNumber}`,
-      name,
-      startTime,
-      endTime,
-    };
-    setShifts((current) => [newShift, ...current]);
-    setNextShiftNumber((current) => current + 1);
-    setMessage(`${name} shift created. Assign employees in the directory.`);
-    form.reset();
+    const startTime = String(formData.get("startTime") ?? ""); const endTime = String(formData.get("endTime") ?? "");
+    if (!name || !startTime || !endTime || startTime === endTime) { setMessage("Enter a shift name and different start and end times."); return; }
+    if (shifts.some((shift) => shift.name.toLowerCase() === name.toLowerCase())) { setMessage("A shift with this name already exists."); return; }
+    try { await saveShift({name,startTime,endTime}); const data=await loadEmployeeWorkspace(); setShifts(data.shifts); setMessage(`${name} shift created. Assign employees in the directory.`); form.reset(); }
+    catch(error) { setMessage(error instanceof Error ? error.message : "Unable to save shift."); }
   }
 
-  function setAttendanceStatus(employeeId: string, status: string) {
-    if (
-      status !== "Present" &&
-      status !== "Absent" &&
-      status !== "Late entry" &&
-      status !== "On leave" &&
-      status !== "Unmarked"
-    ) {
-      return;
-    }
-
-    setAttendance((current) => {
-      const previous = current.find(
-        (record) =>
-          record.employeeId === employeeId && record.date === attendanceDate,
-      );
-      const filtered = current.filter(
-        (record) =>
-          record.employeeId !== employeeId || record.date !== attendanceDate,
-      );
-      return status === "Unmarked"
-        ? filtered
-        : [
-            ...filtered,
-            {
-              employeeId,
-              date: attendanceDate,
-              status,
-              ...(status === "Late entry"
-                ? {
-                    lateArrivalTime: previous?.lateArrivalTime ?? "",
-                    lateEntryDetails: previous?.lateEntryDetails ?? "",
-                  }
-                : {}),
-            },
-          ];
-    });
-    setMessage("");
+  async function setAttendanceStatus(employeeId: string, status: string) {
+    if (!["Present","Absent","Late entry","On leave","Unmarked"].includes(status)) return;
+    const previous=attendance.find((record)=>record.employeeId===employeeId && record.date===attendanceDate);
+    try { await saveAttendance({employeeId,date:attendanceDate,status,lateArrivalTime:previous?.lateArrivalTime,lateEntryDetails:previous?.lateEntryDetails}); const data=await loadEmployeeWorkspace(); setAttendance(data.attendance); setMessage(""); }
+    catch(error) { setMessage(error instanceof Error ? error.message : "Unable to save attendance."); }
   }
 
-  function setLateEntryField(
-    employeeId: string,
-    field: "lateArrivalTime" | "lateEntryDetails",
-    value: string,
-  ) {
-    setAttendance((current) =>
-      current.map((record) =>
-        record.employeeId === employeeId &&
-        record.date === attendanceDate &&
-        record.status === "Late entry"
-          ? { ...record, [field]: value }
-          : record,
-      ),
-    );
+  async function setLateEntryField(employeeId: string, field: "lateArrivalTime" | "lateEntryDetails", value: string) {
+    const previous=attendance.find((record)=>record.employeeId===employeeId && record.date===attendanceDate);
+    if (!previous || previous.status!=="Late entry") return;
+    const updated={...previous,[field]:value};
+    try { await saveAttendance({employeeId,date:attendanceDate,status:"Late entry",lateArrivalTime:updated.lateArrivalTime,lateEntryDetails:updated.lateEntryDetails}); setAttendance((current)=>current.map((record)=>record.employeeId===employeeId && record.date===attendanceDate ? updated : record)); }
+    catch(error) { setMessage(error instanceof Error ? error.message : "Unable to update late-entry details."); }
   }
 
-  function updateLeaveRequest(requestId: string, status: LeaveStatus) {
-    setLeaveRequests((current) =>
-      current.map((request) =>
-        request.id === requestId ? { ...request, status } : request,
-      ),
-    );
-    setMessage(`Leave request ${requestId} ${status.toLowerCase()}.`);
+  async function updateLeaveRequest(requestId: string, status: LeaveStatus) {
+    if (status==="Pending") return;
+    try { await saveLeaveDecision(requestId,status); setLeaveRequests((current)=>current.map((request)=>request.id===requestId?{...request,status}:request)); setMessage(`Leave request ${requestId} ${status.toLowerCase()}.`); }
+    catch(error) { setMessage(error instanceof Error ? error.message : "Unable to update leave request."); }
   }
 
-  function toggleEmployeeStatus(employeeId: string) {
-    setEmployees((current) =>
-      current.map((employee) =>
-        employee.id === employeeId
-          ? { ...employee, active: !employee.active }
-          : employee,
-      ),
-    );
+  async function toggleEmployeeStatus(employeeId: string) {
+    const employee=employees.find((item)=>item.id===employeeId); if(!employee)return;
+    try { await setEmployeeActive(employeeId,!employee.active); setEmployees((current)=>current.map((item)=>item.id===employeeId?{...item,active:!item.active}:item)); }
+    catch(error) { setMessage(error instanceof Error ? error.message : "Unable to update employee status."); }
+  }
+
+  async function savePayrollDraft() {
+    if(!payrollMonth || !activeEmployees.length){setMessage("Choose a payroll month and ensure active employees exist.");return;}
+    setIsSavingPayroll(true);
+    try { await createPayrollDraft(payrollMonth,activeEmployees); setMessage(`Draft payroll for ${periodLabel} was saved to Supabase. It contains base salary only.`); }
+    catch(error) { setMessage(error instanceof Error ? error.message : "Unable to create payroll draft."); }
+    finally { setIsSavingPayroll(false); }
   }
 
   const dailyAttendanceCounts = activeEmployees.reduce(
@@ -613,7 +526,7 @@ export default function EmployeeManagement() {
   });
 
   return (
-    <div className={styles.employeesPage}>
+    <div className={styles.employeesPage} aria-busy={isLoading}>
       <header className={styles.pageHeader}>
         <div>
           <span className={styles.eyebrow}>PEOPLE OPERATIONS</span>
@@ -635,6 +548,7 @@ export default function EmployeeManagement() {
         )}
       </header>
 
+      {isLoading && <p className={styles.actionMessage} role="status">Loading employee records from Supabase…</p>}
       <div
         className={styles.sectionTabs}
         role="tablist"
@@ -816,7 +730,7 @@ export default function EmployeeManagement() {
                           {employee.active ? "Active" : "Inactive"}
                         </span>
                       </div>
-                      <span>{employee.id} · {employee.role} · {employee.department}</span>
+                      <span>{employee.employeeNumber} · {employee.role} · {employee.department}</span>
                       <span>
                         Shift assignment: {getShiftName(shifts, employee.shiftId)}
                       </span>
@@ -1006,7 +920,7 @@ export default function EmployeeManagement() {
                         return (
                           <tr key={employee.id}>
                             <th scope="row">{employee.name}</th>
-                            <td>{employee.id}</td>
+                            <td>{employee.employeeNumber}</td>
                             <td>{employee.department}</td>
                             <td>
                               <select
@@ -1658,13 +1572,7 @@ export default function EmployeeManagement() {
                 );
               })}
             </div>
-            <p className={styles.previewNote}>
-              Preview only: these records do not authenticate staff or store password values.
-              A future staff app/backend must allow access only after the owner approves the
-              first-login request; punch-in/out will be available only in that app. Password
-              resets are owner-only here and require secure backend authentication to work
-              operationally.
-            </p>
+            <p className={styles.previewNote}>Staff login provisioning and password resets are not connected to Supabase Auth. This section is informational only; do not use it to create or reset real staff credentials.</p>
           </>
         )}
 
@@ -1724,9 +1632,7 @@ export default function EmployeeManagement() {
                 <p className={styles.emptyState}>No leave requests.</p>
               )}
             </div>
-            <p className={styles.previewNote}>
-              Sample requests only. Staff app submissions are not connected in this preview.
-            </p>
+            <p className={styles.previewNote}>Leave decisions are saved to the hospital database. Staff self-service leave submission is not yet connected.</p>
           </>
         )}
 
@@ -1748,10 +1654,12 @@ export default function EmployeeManagement() {
                 />
               </label>
             </div>
+            {message && <p className={styles.actionMessage} role="status">{message}</p>}
             <div className={styles.payrollSummary}>
               <span>Estimated gross payroll</span>
               <strong>{formatAmount(monthlyPayroll)}</strong>
               <small>{activeEmployees.length} active employees · local currency</small>
+              <button className={styles.primaryButton} disabled={isSavingPayroll || !activeEmployees.length} onClick={() => void savePayrollDraft()} type="button">{isSavingPayroll ? "Saving draft…" : "Save payroll draft"}</button>
             </div>
             <div className={styles.recordList}>
               {activeEmployees.map((employee) => (
@@ -1764,10 +1672,7 @@ export default function EmployeeManagement() {
                 </article>
               ))}
             </div>
-            <p className={styles.previewNote}>
-              Gross base salary only. Tax, deductions, overtime, attendance adjustments,
-              and statutory rules are not included.
-            </p>
+            <p className={styles.previewNote}>Draft payroll is saved in Supabase using base salary only. Tax, deductions, overtime, attendance adjustments, and statutory rules are not calculated. Review and approve payroll under your hospital policy before payment.</p>
           </>
         )}
       </section>
