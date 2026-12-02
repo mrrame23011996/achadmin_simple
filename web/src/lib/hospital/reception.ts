@@ -46,6 +46,15 @@ export type AdmissionRecord = PatientInput & {
   attenderAddress?: string;
 };
 
+type VisitRow = { id: string; opd_number: string; patient_id: string; visit_at: string };
+type AdmissionRow = {
+  id: string; ip_number: string; patient_id: string; opd_visit_id: string | null;
+  admission_source: string; admitted_at: string; discharged_at: string | null;
+  referring_doctor: string | null; ward_name: string | null; bed_number: string | null;
+  attender_name: string; attender_relation: string; attender_mobile: string; attender_address: string;
+  status: string;
+};
+
 type PatientRow = {
   id: string;
   patient_number: string;
@@ -107,7 +116,9 @@ export async function loadReceptionRecords(): Promise<{
     ]),
   );
 
-  const opdPatients: OpdPatientRecord[] = (visitsResult.data ?? [])
+  const visits = (visitsResult.data ?? []) as VisitRow[];
+  const visitsById = new Map(visits.map((visit) => [visit.id, visit]));
+  const opdPatients: OpdPatientRecord[] = visits
     .flatMap((visit) => {
       const patient = patients.get(visit.patient_id);
       if (!patient) return [];
@@ -121,7 +132,7 @@ export async function loadReceptionRecords(): Promise<{
       }];
     });
 
-  const mapAdmission = (row: (typeof admissionsResult.data)[number]) => {
+  const mapAdmission = (row: AdmissionRow) => {
     const patient = patients.get(row.patient_id);
     if (!patient) return null;
     return {
@@ -129,7 +140,7 @@ export async function loadReceptionRecords(): Promise<{
       id: row.ip_number,
       admissionId: row.id,
       patientId: patient.id,
-      opdId: row.opd_visit_id ?? undefined,
+      opdId: row.opd_visit_id ? visitsById.get(row.opd_visit_id)?.opd_number : undefined,
       source: row.admission_source as AdmissionRecord["source"],
       admittedAt: row.admitted_at,
       dischargedAt: row.discharged_at ?? undefined,
@@ -143,7 +154,7 @@ export async function loadReceptionRecords(): Promise<{
     } satisfies AdmissionRecord;
   };
 
-  const allAdmissions = (admissionsResult.data ?? [])
+  const allAdmissions = ((admissionsResult.data ?? []) as AdmissionRow[])
     .map(mapAdmission)
     .filter((record): record is AdmissionRecord => record !== null);
 
