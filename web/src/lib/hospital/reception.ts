@@ -34,7 +34,6 @@ export type AdmissionRecord = PatientInput & {
   patientNumber: string;
   admissionId: string;
   patientId: string;
-  patientNumber: string;
   opdId?: string;
   source: "OPD" | "Direct" | "Emergency";
   admittedAt: string;
