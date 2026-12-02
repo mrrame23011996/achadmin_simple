@@ -13,10 +13,7 @@ import styles from "./overview.module.css";
 type Theme = "night" | "normal";
 type IconName =
   | "overview"
-  | "beds"
   | "opd"
-  | "duties"
-  | "alerts"
   | "staff"
   | "facilities";
 type MainTab =
@@ -36,13 +33,6 @@ type Metric = {
 };
 
 const metrics: Metric[] = [];
-
-const upcomingNavigation: { icon: IconName; label: string }[] = [
-  { icon: "beds", label: "Bed management" },
-  { icon: "opd", label: "Outpatient visits" },
-  { icon: "duties", label: "Duty roster" },
-  { icon: "alerts", label: "Alerts" },
-];
 
 const minuteInMilliseconds = 60_000;
 
@@ -76,28 +66,10 @@ function Icon({ name }: { name: IconName }) {
           <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
         </>
       )}
-      {name === "beds" && (
-        <>
-          <path d="M3 19V6m0 9h18v4M3 11h6a3 3 0 0 1 3 3v1M12 12h5a4 4 0 0 1 4 4v3" />
-          <path d="M6 9h1" />
-        </>
-      )}
       {name === "opd" && (
         <>
           <circle cx="9" cy="8" r="3" />
           <path d="M3.5 20v-1.5a5.5 5.5 0 0 1 11 0V20h-11ZM16 5.5a3 3 0 0 1 0 5.8m1 3.2a4.5 4.5 0 0 1 3.5 4.4V20H18" />
-        </>
-      )}
-      {name === "duties" && (
-        <>
-          <circle cx="12" cy="12" r="8.5" />
-          <path d="M12 7v5l3.5 2" />
-        </>
-      )}
-      {name === "alerts" && (
-        <>
-          <path d="m12 3.5 9 16H3l9-16Z" />
-          <path d="M12 9v4.5m0 3h.01" />
         </>
       )}
       {name === "staff" && (
@@ -265,19 +237,6 @@ export default function OverviewDashboard() {
             <Icon name="facilities" />
             <span>Facilities</span>
           </button>
-          {upcomingNavigation.map(({ icon, label }) => (
-            <button
-              key={label}
-              className={styles.navItem}
-              type="button"
-              disabled
-              title={`${label} — coming soon`}
-            >
-              <Icon name={icon} />
-              <span>{label}</span>
-              <span className={styles.comingSoon}>Soon</span>
-            </button>
-          ))}
         </nav>
 
         <div className={styles.topBarActions}>
