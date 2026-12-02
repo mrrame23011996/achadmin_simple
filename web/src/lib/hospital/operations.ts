@@ -55,7 +55,7 @@ export async function loadEmployeeWorkspace() {
     shifts: (shifts.data as ShiftRow[]).map(shiftMap),
     attendance: (attendance.data as AttendanceRow[]).map(attendanceMap),
     leaveRequests: (leave.data as LeaveRow[]).map(leaveMap),
-    staffAccessAccounts: (access.data ?? []).map((r) => ({
+    staffAccessAccounts: ((access.data ?? []) as Array<{employee_id:string;username:string;access_status:string;password_configured:boolean;password_reset_count:number}>).map((r) => ({
       employeeId:r.employee_id, username:r.username, status:r.access_status as "Awaiting first login" | "Approval requested" | "Approved",
       passwordConfigured:r.password_configured, passwordResetCount:r.password_reset_count,
     })),
@@ -70,8 +70,6 @@ export async function saveEmployeeRecord(input: { id?: string; name:string; role
     const { error } = await client.from("employees").update(values).eq("id",input.id);
     throwIfError(error);
   } else {
-    const { data: last, error: numberError } = await client.from("employees").select("employee_number").order("created_at",{ascending:false}).limit(1).maybeSingle();
-    throwIfError(numberError);
     const employeeNumber = `EMP-${new Date().getFullYear()}-${Date.now()}`;
     const { error } = await client.from("employees").insert({ ...values, employee_number:employeeNumber });
     throwIfError(error);
@@ -194,7 +192,7 @@ export async function loadEscalationWorkspace() {
   [escalations,employees].forEach((r)=>throwIfError(r.error));
   return {
     escalations:(escalations.data as EscalationRow[]).map(escalationMap),
-    staffDirectory:(employees.data ?? []).map((r)=>({id:r.id,name:r.full_name,role:r.job_title})),
+    staffDirectory:((employees.data ?? []) as Array<{id:string;full_name:string;job_title:string}>).map((r)=>({id:r.id,name:r.full_name,role:r.job_title})),
   };
 }
 
