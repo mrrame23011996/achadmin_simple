@@ -659,19 +659,37 @@ export default function ReceptionDesk() {
             </div>
 
             <div className={styles.workflowColumn}>
-              <AdmissionBillingTable
-                admissions={currentAdmissionResults}
-                totalCount={admissions.length}
-                search={admissionsSearch}
-                onSearchChange={setAdmissionsSearch}
-                onPatientUpdated={refreshRecords}
-                onDischarge={(row) => {
-                  const originalAdmission = admissions.find(
-                    (item) => item.admissionId === row.admissionId,
-                  );
-                  if (originalAdmission) void dischargePatient(originalAdmission);
-                }}
-              />
+              <section className={styles.panel} aria-labelledby="current-admissions-title">
+                <div className={styles.panelHeading}>
+                  <div>
+                    <span className={styles.sectionLabel}>INPATIENT</span>
+                    <h2 id="current-admissions-title">Current admissions</h2>
+                  </div>
+                  <span className={styles.countBadge}>{admissions.length}</span>
+                </div>
+                <label className={styles.searchBox}>
+                  <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <circle cx="8.7" cy="8.7" r="5.7" />
+                    <path d="m13 13 4.5 4.5" />
+                  </svg>
+                  <input
+                    aria-label="Search current admissions"
+                    onChange={(event) => setAdmissionsSearch(event.target.value)}
+                    placeholder="Search by name, IP No., mobile, ward or bed"
+                    value={admissionsSearch}
+                  />
+                </label>
+                <AdmissionsBillingTable
+                  admissions={currentAdmissionResults}
+                  onRefresh={refreshRecords}
+                  onDischarge={(row) => {
+                    const originalAdmission = admissions.find(
+                      (item) => item.admissionId === row.admissionId,
+                    );
+                    if (originalAdmission) void dischargePatient(originalAdmission);
+                  }}
+                />
+              </section>
               <section className={styles.panel} aria-labelledby="discharge-history-title">
                 <div className={styles.panelHeading}>
                   <div>
