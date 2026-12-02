@@ -164,8 +164,15 @@ export async function changeEquipmentStatus(id:string,status:string) {
 
 export async function createSupply(input:{name:string;category:string;unit:string;quantity:number;reorderLevel:number}) {
   const client=db();
-  const {error}=await client.from("inventory_items").insert({item_code:`STK-${Date.now()}`,name:input.name,category:input.category,unit:input.unit,quantity:input.quantity,reorder_level:input.reorderLevel});
+  const {data,error}=await client.from("inventory_items").insert({item_code:`STK-${Date.now()}`,name:input.name,category:input.category,unit:input.unit,quantity:0,reorder_level:input.reorderLevel}).select("id").single();
   throwIfError(error);
+  if (input.quantity > 0) {
+    const {error:movementError}=await client.rpc("record_inventory_movement",{p_inventory_item_id:data.id,p_movement_type:"restock",p_quantity:input.quantity,p_notes:"Opening stock"});
+    if (movementError) {
+      await client.from("inventory_items").delete().eq("id",data.id);
+      throw new Error(movementError.message);
+    }
+  }
 }
 
 export async function restockInventory(id:string,quantity:number) {
