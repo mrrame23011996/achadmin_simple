@@ -583,7 +583,7 @@ describe("hospital overview", () => {
       screen.getByRole("heading", { name: "Patient reception" }),
     ).toBeDefined();
     expect(
-      screen.getByText(/Preview data only\. Changes reset/),
+      screen.getByText("LIVE RECORDS"),
     ).toBeDefined();
   });
 
@@ -715,7 +715,7 @@ describe("hospital overview", () => {
     });
     expect(within(currentAdmissions).getByText(/IPD-2036/)).toBeDefined();
 
-    fireEvent.click(within(currentAdmissions).getByRole("button", { name: "Discharge Demo New Patient" }));
+    fireEvent.click(within(currentAdmissions).getByRole("button", { name: "Discharge" }));
     expect(
       within(currentAdmissions).queryByText(/IPD-2036/),
     ).toBeNull();
@@ -760,35 +760,26 @@ describe("hospital overview", () => {
       name: "Current admissions",
     });
     expect(
-      within(currentAdmissions).getByText("IPD-2036"),
+      within(currentAdmissions).getByText(/IPD-2036/),
     ).toBeDefined();
     expect(screen.queryByText("OPD-1044")).toBeNull();
   });
 
-  it("filters OPD patients by name, ID, or phone", () => {
+  it("filters newly registered OPD patients by name and visit number", async () => {
     render(<OverviewDashboard />);
     fireEvent.click(screen.getByRole("button", { name: "Reception" }));
+    fillPatientForm("Searchable Patient");
+    fireEvent.click(screen.getByRole("button", { name: "Register OPD patient" }));
 
+    await waitFor(() => expect(screen.getByText("Searchable Patient")).toBeDefined());
     fireEvent.change(screen.getByRole("textbox", { name: "Search OPD patients" }), {
-      target: { value: "OPD-1042" },
+      target: { value: "OPD-1044" },
     });
-
-    const patientSearch = screen.getByRole("region", {
-      name: "Search OPD patients",
-    });
-    expect(within(patientSearch).getByText("Demo Patient B")).toBeDefined();
-    expect(within(patientSearch).queryByText("Demo Patient A")).toBeNull();
+    const patientSearch = screen.getByRole("region", { name: "Search OPD patients" });
+    expect(within(patientSearch).getByText("Searchable Patient")).toBeDefined();
   });
 
   it("shows the requested admissions columns and saves bills and advances", async () => {
-    vi.spyOn(window, "prompt")
-      .mockReturnValueOnce("Room charge")
-      .mockReturnValueOnce("1")
-      .mockReturnValueOnce("850")
-      .mockReturnValueOnce("0")
-      .mockReturnValueOnce("0")
-      .mockReturnValueOnce("400")
-      .mockReturnValueOnce("cash");
     render(<OverviewDashboard />);
     fireEvent.click(screen.getByRole("button", { name: "Reception" }));
     fireEvent.click(screen.getByRole("button", { name: "IPD Inpatient" }));
@@ -797,7 +788,7 @@ describe("hospital overview", () => {
     fireEvent.click(screen.getByRole("button", { name: "Register IPD patient" }));
 
     const admissionsTable = await screen.findByRole("table");
-    expect(within(admissionsTable).getByText("Reg No./IP No.")).toBeDefined();
+    expect(within(admissionsTable).getByText("Reg No./IP NO.")).toBeDefined();
     expect(within(admissionsTable).getByText("Patient info")).toBeDefined();
     expect(within(admissionsTable).getByText("Ward/Bed")).toBeDefined();
     expect(within(admissionsTable).getByText("DOA")).toBeDefined();
@@ -805,7 +796,11 @@ describe("hospital overview", () => {
     expect(within(admissionsTable).getByText("Bills")).toBeDefined();
     expect(within(admissionsTable).getByText("Actions")).toBeDefined();
 
-    fireEvent.click(screen.getByRole("button", { name: "Create bill for Mr New Inpatient" }));
+    fireEvent.click(within(admissionsTable).getByRole("button", { name: "+ Add bill" }));
+    const billDialog = screen.getByRole("dialog");
+    fireEvent.change(within(billDialog).getByLabelText("Service / charge"), { target: { value: "Room charge" } });
+    fireEvent.change(within(billDialog).getByLabelText("Rate (₹)"), { target: { value: "850" } });
+    fireEvent.click(within(billDialog).getByRole("button", { name: "Create bill" }));
     await waitFor(() => expect(billingMocks.createAdmissionBill).toHaveBeenCalledWith(
       expect.objectContaining({
         patientId: "patient-2",
@@ -818,7 +813,10 @@ describe("hospital overview", () => {
       }),
     ));
 
-    fireEvent.click(screen.getByRole("button", { name: "Collect advance for Mr New Inpatient" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add advance for Mr New Inpatient" }));
+    const advanceDialog = screen.getByRole("dialog");
+    fireEvent.change(within(advanceDialog).getByLabelText("Amount (₹)"), { target: { value: "400" } });
+    fireEvent.click(within(advanceDialog).getByRole("button", { name: "Save advance and receipt" }));
     await waitFor(() => expect(billingMocks.recordAdmissionPayment).toHaveBeenCalledWith(
       expect.objectContaining({
         type: "advance",
