@@ -33,6 +33,7 @@ export type AdmissionRecord = PatientInput & {
   id: string;
   admissionId: string;
   patientId: string;
+  patientNumber: string;
   opdId?: string;
   source: "OPD" | "Direct" | "Emergency";
   admittedAt: string;
@@ -140,6 +141,7 @@ export async function loadReceptionRecords(): Promise<{
       id: row.ip_number,
       admissionId: row.id,
       patientId: patient.id,
+      patientNumber: patient.patient_number,
       opdId: row.opd_visit_id ? visitsById.get(row.opd_visit_id)?.opd_number : undefined,
       source: row.admission_source as AdmissionRecord["source"],
       admittedAt: row.admitted_at,
