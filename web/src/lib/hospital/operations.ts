@@ -8,6 +8,7 @@ type EmployeeRow = {
 type ShiftRow = { id: string; name: string; start_time: string; end_time: string };
 type AttendanceRow = { employee_id: string; attendance_date: string; status: string; late_arrival_time: string | null; late_entry_details: string | null };
 type LeaveRow = { id: string; employee_id: string; leave_type: string; start_date: string; end_date: string; reason: string; status: string };
+type PayrollRunRow = { id: string; payroll_month: string; status: string; total_gross: number; created_at: string };
 type EquipmentRow = { id: string; equipment_number: string; name: string; category: string; serial_number: string | null; department_name: string | null; location: string | null; next_service_date: string | null; status: string };
 type SupplyRow = { id: string; item_code: string; name: string; category: string; quantity: number; unit: string; reorder_level: number };
 type SupplyRequestRow = { id: string; request_number: string; employee_name: string; department_name: string; inventory_item_id: string; quantity: number; reason: string; status: string };
@@ -19,6 +20,7 @@ const employeeMap = (r: EmployeeRow) => ({ id:r.id, employeeNumber:r.employee_nu
 const shiftMap = (r: ShiftRow) => ({ id:r.id, name:r.name, startTime:r.start_time.slice(0,5), endTime:r.end_time.slice(0,5) });
 const attendanceMap = (r: AttendanceRow) => ({ employeeId:r.employee_id, date:r.attendance_date, status:r.status as "Present" | "Absent" | "Late entry" | "On leave", lateArrivalTime:r.late_arrival_time?.slice(0,5) ?? "", lateEntryDetails:r.late_entry_details ?? "" });
 const leaveMap = (r: LeaveRow) => ({ id:r.id, employeeId:r.employee_id, leaveType:r.leave_type, startDate:r.start_date, endDate:r.end_date, reason:r.reason, status:r.status as "Pending" | "Approved" | "Declined" });
+const payrollRunMap = (r: PayrollRunRow) => ({ id:r.id, month:r.payroll_month.slice(0,7), status:r.status as "draft" | "approved" | "paid", totalGross:Number(r.total_gross), createdAt:r.created_at });
 const equipmentMap = (r: EquipmentRow) => ({ id:r.id, equipmentNumber:r.equipment_number, name:r.name, category:r.category, serialNumber:r.serial_number ?? "", department:r.department_name ?? "", location:r.location ?? "", nextServiceDate:r.next_service_date ?? "", status:r.status as "Operational" | "Maintenance" | "Out of service" });
 const supplyMap = (r: SupplyRow) => ({ id:r.id, itemCode:r.item_code, name:r.name, category:r.category, quantity:Number(r.quantity), unit:r.unit, reorderLevel:Number(r.reorder_level) });
 const requestMap = (r: SupplyRequestRow) => ({ id:r.id, requestNumber:r.request_number, employeeName:r.employee_name, department:r.department_name, supplyId:r.inventory_item_id, quantity:Number(r.quantity), reason:r.reason, status:r.status as "Pending" | "Approved" | "Declined" });
@@ -32,19 +34,21 @@ async function findDepartmentId(name: string) {
 
 export async function loadEmployeeWorkspace() {
   const client = db();
-  const [employees, shifts, attendance, leave, access] = await Promise.all([
+  const [employees, shifts, attendance, leave, access, payroll] = await Promise.all([
     client.from("employees").select("id,employee_number,full_name,job_title,department_name,shift_id,email,phone,monthly_salary,employment_status").order("full_name"),
     client.from("shifts").select("id,name,start_time,end_time").eq("is_active", true).order("start_time"),
     client.from("attendance_records").select("employee_id,attendance_date,status,late_arrival_time,late_entry_details").order("attendance_date", { ascending: false }).limit(5000),
     client.from("leave_requests").select("id,employee_id,leave_type,start_date,end_date,reason,status").order("created_at", { ascending: false }),
     client.from("staff_access_accounts").select("employee_id,username,access_status,password_configured,password_reset_count"),
+    client.from("payroll_runs").select("id,payroll_month,status,total_gross,created_at").order("payroll_month",{ascending:false}).limit(12),
   ]);
-  [employees, shifts, attendance, leave, access].forEach((r) => throwIfError(r.error));
+  [employees, shifts, attendance, leave, access, payroll].forEach((r) => throwIfError(r.error));
   return {
     employees: (employees.data as EmployeeRow[]).map(employeeMap),
     shifts: (shifts.data as ShiftRow[]).map(shiftMap),
     attendance: (attendance.data as AttendanceRow[]).map(attendanceMap),
     leaveRequests: (leave.data as LeaveRow[]).map(leaveMap),
+    payrollRuns: ((payroll.data ?? []) as PayrollRunRow[]).map(payrollRunMap),
     staffAccessAccounts: ((access.data ?? []) as Array<{employee_id:string;username:string;access_status:string;password_configured:boolean;password_reset_count:number}>).map((r) => ({
       employeeId:r.employee_id, username:r.username, status:r.access_status as "Awaiting first login" | "Approval requested" | "Approved",
       passwordConfigured:r.password_configured, passwordResetCount:r.password_reset_count,
