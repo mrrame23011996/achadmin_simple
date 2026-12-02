@@ -44,6 +44,7 @@ function getDueStatus(
 
 type Escalation = {
   id: string;
+  number: string;
   origin: WorkOrigin;
   title: string;
   description: string;
@@ -106,6 +107,7 @@ export default function EscalationInbox() {
         !query ||
         [
           escalation.id,
+          escalation.number,
           escalation.title,
           escalation.description,
           escalation.department,
@@ -361,7 +363,7 @@ export default function EscalationInbox() {
                 >
                   <div className={styles.reportHeading}>
                     <div className={styles.reportTitle}>
-                      <span className={styles.reportId}>{escalation.id}</span>
+                      <span className={styles.reportId}>{escalation.number}</span>
                       <h2 id={`${escalation.id}-title`}>{escalation.title}</h2>
                     </div>
                     <div className={styles.badges}>
@@ -416,7 +418,7 @@ export default function EscalationInbox() {
                     <label className={styles.assignField}>
                       <span>Assign to staff</span>
                       <select
-                        aria-label={`Assign ${escalation.id} to staff`}
+                        aria-label={`Assign ${escalation.number} to staff`}
                         disabled={escalation.status === "Completed"}
                         onChange={(event) =>
                           setAssignmentDrafts((current) => ({
