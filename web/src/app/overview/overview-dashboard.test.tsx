@@ -330,7 +330,8 @@ describe("hospital overview without seeded demo data", () => {
     render(<OverviewDashboard />);
     fireEvent.click(screen.getByRole("button", { name: "Employees" }));
     fireEvent.click(screen.getByRole("tab", { name: "Attendance" }));
-    fireEvent.change(screen.getByRole("combobox", { name: "Attendance for Test Staff" }), { target: { value: "Present" } });
+    const attendanceControl = await screen.findByRole("combobox", { name: "Attendance for Test Staff" });
+    fireEvent.change(attendanceControl, { target: { value: "Present" } });
     await waitFor(() => expect(operationsMocks.saveAttendance).toHaveBeenCalledWith(expect.objectContaining({ employeeId: "employee-uuid", status: "Present" })));
 
     fireEvent.click(screen.getByRole("tab", { name: "Monthly Payroll" }));
@@ -359,6 +360,7 @@ describe("hospital overview without seeded demo data", () => {
     render(<OverviewDashboard />);
     fireEvent.click(screen.getByRole("button", { name: "Escalations" }));
     fireEvent.click(screen.getByRole("button", { name: "Assign other work" }));
+    await screen.findByRole("option", { name: "Test Staff · Nurse" });
     fireEvent.change(screen.getByLabelText("Work title"), { target: { value: "Check oxygen outlet" } });
     fireEvent.change(screen.getByLabelText("Work details"), { target: { value: "Inspect the outlet and report findings." } });
     fireEvent.change(screen.getByLabelText("Department or team"), { target: { value: "Facilities" } });
