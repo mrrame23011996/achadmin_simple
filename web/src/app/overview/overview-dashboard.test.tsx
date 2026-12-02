@@ -225,22 +225,6 @@ function fillIpdPatientForm(name: string) {
   });
 }
 
-function createCustomShift(name: string, startTime: string, endTime: string) {
-  const shifts = screen.getByRole("tabpanel", { name: "Shifts" });
-  fireEvent.change(within(shifts).getByLabelText("Shift name"), {
-    target: { value: name },
-  });
-  fireEvent.change(within(shifts).getByLabelText("Start time"), {
-    target: { value: startTime },
-  });
-  fireEvent.change(within(shifts).getByLabelText("End time"), {
-    target: { value: endTime },
-  });
-  fireEvent.click(
-    within(shifts).getByRole("button", { name: "Create custom shift" }),
-  );
-}
-
 describe("hospital overview without seeded demo data", () => {
   it("chooses a greeting based on the hour of day", () => {
     expect(getTimeGreeting(9)).toBe("Good morning");
@@ -276,6 +260,7 @@ describe("hospital overview without seeded demo data", () => {
     render(<OverviewDashboard />);
     fireEvent.click(screen.getByRole("button", { name: "Employees" }));
     expect(screen.getByText("No employees match this search.")).toBeDefined();
+    fireEvent.click(screen.getByRole("tab", { name: "Shifts" }));
     expect(screen.getByText("No custom shifts have been created.")).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: "Escalations" }));
