@@ -30,16 +30,6 @@ async function findDepartmentId(name: string) {
   return (data?.id as string | undefined) ?? null;
 }
 
-async function getDepartmentId(name: string) {
-  const client = db();
-  const { data: existing, error } = await client.from("departments").select("id").ilike("name", name).maybeSingle();
-  throwIfError(error);
-  if (existing) return existing.id as string;
-  const { data, error: insertError } = await client.from("departments").insert({ name }).select("id").single();
-  throwIfError(insertError);
-  return data.id as string;
-}
-
 export async function loadEmployeeWorkspace() {
   const client = db();
   const [employees, shifts, attendance, leave, access] = await Promise.all([
@@ -64,7 +54,7 @@ export async function loadEmployeeWorkspace() {
 
 export async function saveEmployeeRecord(input: { id?: string; name:string; role:string; department:string; shiftId:string|null; email:string; phone:string; monthlySalary:number; active?:boolean }) {
   const client = db();
-  const departmentId = await getDepartmentId(input.department);
+  const departmentId = await findDepartmentId(input.department);
   const values = { full_name:input.name, job_title:input.role, department_id:departmentId, department_name:input.department, shift_id:input.shiftId, email:input.email || null, phone:input.phone || null, monthly_salary:input.monthlySalary, employment_status:input.active === false ? "inactive" : "active", updated_at:new Date().toISOString() };
   if (input.id) {
     const { error } = await client.from("employees").update(values).eq("id",input.id);
