@@ -298,11 +298,11 @@ export default function EmployeeManagement() {
 
   async function savePayrollDraft() {
     if(!payrollMonth || !activeEmployees.length){setMessage("Choose a payroll month and ensure active employees exist.");return;}
-    setIsSavingPayroll(true);
     if (payrollRuns.some((run) => run.month === payrollMonth)) {
       setMessage("A payroll run already exists for this month. Select another month to create a new draft.");
       return;
     }
+    setIsSavingPayroll(true);
     try {
       await createPayrollDraft(payrollMonth, activeEmployees);
       const data = await loadEmployeeWorkspace();
