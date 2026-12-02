@@ -175,8 +175,8 @@ export default function EmployeeManagement() {
   const [showStaffAccessForm, setShowStaffAccessForm] = useState(false);
   const [resetPasswordFor, setResetPasswordFor] = useState<string | null>(null);
   const [editingEmployeeId, setEditingEmployeeId] = useState<string | null>(null);
-  const [attendanceDate, setAttendanceDate] = useState(getTodayDateValue());
-  const [attendanceMonth, setAttendanceMonth] = useState(getCurrentMonthValue());
+  const [attendanceDate, setAttendanceDate] = useState("2026-12-02");
+  const [attendanceMonth, setAttendanceMonth] = useState("2026-12");
   const [attendanceView, setAttendanceView] = useState<"daily" | "monthly">("daily");
   const [payrollMonth, setPayrollMonth] = useState("2026-11");
   const [reportType, setReportType] = useState<ReportType>("employee-directory");
@@ -184,6 +184,13 @@ export default function EmployeeManagement() {
   const [staffAccessMessage, setStaffAccessMessage] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isSavingPayroll, setIsSavingPayroll] = useState(false);
+
+  useEffect(() => {
+    const today = getTodayDateValue();
+    setAttendanceDate(today);
+    setAttendanceMonth(today.slice(0, 7));
+    setPayrollMonth(today.slice(0, 7));
+  }, []);
 
   useEffect(() => {
     let active = true;
