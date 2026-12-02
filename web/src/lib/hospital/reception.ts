@@ -133,33 +133,37 @@ export async function loadReceptionRecords(): Promise<{
       }];
     });
 
-  const mapAdmission = (row: AdmissionRow) => {
+  const mapAdmission = (row: AdmissionRow): AdmissionRecord | null => {
     const patient = patients.get(row.patient_id);
     if (!patient) return null;
+    const opdNumber = row.opd_visit_id
+      ? visitsById.get(row.opd_visit_id)?.opd_number
+      : undefined;
     return {
       ...toPatient(patient),
       id: row.ip_number,
       patientNumber: patient.patient_number,
       admissionId: row.id,
       patientId: patient.id,
-      patientNumber: patient.patient_number,
-      opdId: row.opd_visit_id ? visitsById.get(row.opd_visit_id)?.opd_number : undefined,
+      ...(opdNumber ? { opdId: opdNumber } : {}),
       source: row.admission_source as AdmissionRecord["source"],
       admittedAt: row.admitted_at,
-      dischargedAt: row.discharged_at ?? undefined,
-      referringDoctor: row.referring_doctor ?? undefined,
-      ward: row.ward_name ?? undefined,
-      bedNo: row.bed_number ?? undefined,
+      ...(row.discharged_at ? { dischargedAt: row.discharged_at } : {}),
+      ...(row.referring_doctor ? { referringDoctor: row.referring_doctor } : {}),
+      ...(row.ward_name ? { ward: row.ward_name } : {}),
+      ...(row.bed_number ? { bedNo: row.bed_number } : {}),
       attenderName: row.attender_name,
       attenderRelation: row.attender_relation,
       attenderMobile: row.attender_mobile,
       attenderAddress: row.attender_address,
-    } satisfies AdmissionRecord;
+    };
   };
 
-  const allAdmissions = ((admissionsResult.data ?? []) as AdmissionRow[])
-    .map(mapAdmission)
-    .filter((record): record is AdmissionRecord => record !== null);
+  const allAdmissions: AdmissionRecord[] = ((admissionsResult.data ?? []) as AdmissionRow[])
+    .flatMap((row) => {
+      const record = mapAdmission(row);
+      return record ? [record] : [];
+    });
 
   const statusByAdmissionId = new Map(
     ((admissionsResult.data ?? []) as AdmissionRow[]).map((row) => [row.id, row.status]),
