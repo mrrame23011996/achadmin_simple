@@ -15,6 +15,56 @@ const { replace, refresh, signOut } = vi.hoisted(() => ({
   signOut: vi.fn(),
 }));
 
+const receptionMocks = vi.hoisted(() => {
+  const state = { opdPatients: [] as any[], admissions: [] as any[], discharges: [] as any[] };
+  const reset = () => {
+    state.opdPatients = [];
+    state.admissions = [];
+    state.discharges = [];
+  };
+  const loadReceptionRecords = vi.fn(async () => ({
+    opdPatients: [...state.opdPatients],
+    admissions: [...state.admissions],
+    discharges: [...state.discharges],
+  }));
+  const registerOpdPatient = vi.fn(async (input: any) => {
+    const record = {
+      ...input, id: "OPD-1044", patientId: "patient-1", visitId: "visit-1",
+      patientNumber: "MR-2026-000001", visitAt: "2026-12-02T10:00:00+05:30",
+    };
+    state.opdPatients.unshift(record);
+    return { full_name: input.name, patient_number: record.patientNumber, opd_number: record.id };
+  });
+  const registerDirectIpdPatient = vi.fn(async (input: any) => {
+    const record = {
+      ...input, id: "IPD-2036", admissionId: "admission-1", patientId: "patient-2",
+      source: input.emergency ? "Emergency" : "Direct", admittedAt: "2026-12-02T10:30:00+05:30",
+    };
+    state.admissions.unshift(record);
+    return { full_name: input.name, patient_number: "MR-2026-000002", ip_number: record.id };
+  });
+  const admitExistingOpdPatient = vi.fn(async (input: any) => {
+    const patient = state.opdPatients.find((item) => item.patientId === input.patientId);
+    const record = {
+      ...patient, id: "IPD-2036", admissionId: "admission-1", patientId: input.patientId,
+      opdId: "OPD-1044", source: "OPD", admittedAt: "2026-12-02T10:30:00+05:30",
+      attenderName: input.attenderName, attenderRelation: input.attenderRelation,
+      attenderMobile: input.attenderMobile, attenderAddress: input.attenderAddress,
+    };
+    state.admissions.unshift(record);
+    return { ip_number: record.id };
+  });
+  const dischargeAdmission = vi.fn(async (admissionId: string) => {
+    const index = state.admissions.findIndex((item) => item.admissionId === admissionId);
+    if (index >= 0) {
+      const [record] = state.admissions.splice(index, 1);
+      state.discharges.unshift({ ...record, dischargedAt: "2026-12-02T12:00:00+05:30" });
+    }
+    return { status: "discharged" };
+  });
+  return { state, reset, loadReceptionRecords, registerOpdPatient, registerDirectIpdPatient, admitExistingOpdPatient, dischargeAdmission };
+});
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace, refresh }),
 }));
@@ -23,11 +73,26 @@ vi.mock("@/lib/supabase/browser", () => ({
   createClient: () => ({ auth: { signOut } }),
 }));
 
+vi.mock("@/lib/hospital/reception", () => ({
+  loadReceptionRecords: receptionMocks.loadReceptionRecords,
+  registerOpdPatient: receptionMocks.registerOpdPatient,
+  registerDirectIpdPatient: receptionMocks.registerDirectIpdPatient,
+  admitExistingOpdPatient: receptionMocks.admitExistingOpdPatient,
+  dischargeAdmission: receptionMocks.dischargeAdmission,
+}));
+
 afterEach(() => {
   cleanup();
   replace.mockReset();
   refresh.mockReset();
   signOut.mockReset();
+  receptionMocks.reset();
+  receptionMocks.loadReceptionRecords.mockClear();
+  receptionMocks.registerOpdPatient.mockClear();
+  receptionMocks.registerDirectIpdPatient.mockClear();
+  receptionMocks.admitExistingOpdPatient.mockClear();
+  receptionMocks.dischargeAdmission.mockClear();
+  vi.restoreAllMocks();
 });
 
 function fillPatientForm(name: string) {
@@ -618,6 +683,8 @@ describe("hospital overview", () => {
   });
 
   it("registers an OPD patient, admits them, then moves them to discharge history", () => {
+    vi.spyOn(window, "prompt").mockImplementation((_message, defaultValue) => defaultValue || "9000000000");
+    vi.spyOn(window, "confirm").mockReturnValue(true);
     render(<OverviewDashboard />);
     fireEvent.click(screen.getByRole("button", { name: "Reception" }));
 
