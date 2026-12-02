@@ -47,23 +47,6 @@ type Discharge = Admission & {
 
 type Department = "OPD" | "IPD";
 
-type Bill = {
-  id: string;
-  department: Department;
-  patientId: string;
-  patientName: string;
-  service: string;
-  amount: number;
-  paid: boolean;
-};
-
-type AdvanceCollection = {
-  id: string;
-  patientId: string;
-  patientName: string;
-  amount: number;
-  collectedAt: string;
-};
 
 type PatientOption = {
   id: string;
@@ -388,221 +371,6 @@ function IpdRegistrationForm({
   );
 }
 
-function BillingPanel({
-  department,
-  patients,
-  bills,
-  advances,
-  onCreateBill,
-  onMarkPaid,
-  onCollectAdvance,
-}: {
-  department: Department;
-  patients: PatientOption[];
-  bills: Bill[];
-  advances: AdvanceCollection[];
-  onCreateBill: (
-    department: Department,
-    patientId: string,
-    service: string,
-    amount: number,
-  ) => string;
-  onMarkPaid: (billId: string) => void;
-  onCollectAdvance: (patientId: string, amount: number) => string;
-}) {
-  const [message, setMessage] = useState("");
-  const totalAdvance = advances.reduce((total, advance) => total + advance.amount, 0);
-
-  function createBill(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const formData = new FormData(form);
-    const patientId = String(formData.get("patientId") ?? "");
-    const service = String(formData.get("service") ?? "").trim();
-    const amountValue = String(formData.get("amount") ?? "").trim();
-    const amount = Number(amountValue);
-
-    if (!patientId || !service || !amountValue || !Number.isFinite(amount) || amount <= 0) {
-      setMessage("Choose a patient and enter a service and amount greater than zero.");
-      return;
-    }
-
-    const billId = onCreateBill(department, patientId, service, amount);
-    setMessage(`${billId} was created and is pending payment.`);
-    form.reset();
-  }
-
-  function collectAdvance(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const formData = new FormData(form);
-    const patientId = String(formData.get("advancePatientId") ?? "");
-    const amountValue = String(formData.get("advanceAmount") ?? "").trim();
-    const amount = Number(amountValue);
-
-    if (!patientId || !amountValue || !Number.isFinite(amount) || amount <= 0) {
-      setMessage("Choose an IPD patient and enter an advance greater than zero.");
-      return;
-    }
-
-    const advanceId = onCollectAdvance(patientId, amount);
-    setMessage(`${advanceId} was recorded as an advance collected.`);
-    form.reset();
-  }
-
-  return (
-    <section className={styles.panel} aria-labelledby={`${department.toLowerCase()}-billing-title`}>
-      <div className={styles.panelHeading}>
-        <div>
-          <span className={styles.sectionLabel}>{department} BILLING</span>
-          <h2 id={`${department.toLowerCase()}-billing-title`}>Create and track bills</h2>
-        </div>
-        <span className={styles.countBadge}>{bills.length} bills</span>
-      </div>
-
-      <form className={styles.billingForm} onSubmit={createBill}>
-        <label className={styles.field}>
-          <span>Patient</span>
-          <select defaultValue="" name="patientId" required>
-            <option disabled value="">
-              Select a {department} patient
-            </option>
-            {patients.map((patient) => (
-              <option key={patient.id} value={patient.id}>
-                {patient.name} · {patient.id}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={styles.field}>
-          <span>Service or charge</span>
-          <input
-            name="service"
-            placeholder={department === "OPD" ? "Consultation" : "Room or treatment charge"}
-            required
-          />
-        </label>
-        <label className={styles.field}>
-          <span>Amount <small>(local currency)</small></span>
-          <input
-            min="0.01"
-            name="amount"
-            placeholder="0.00"
-            required
-            step="0.01"
-            type="number"
-          />
-        </label>
-        <button className={styles.registerButton} disabled={!patients.length} type="submit">
-          Create {department} bill
-        </button>
-      </form>
-
-      {message && (
-        <p className={styles.actionMessage} role="status">
-          {message}
-        </p>
-      )}
-
-      <div className={styles.billList}>
-        {bills.length ? (
-          bills.map((bill) => (
-            <article className={styles.billRow} key={bill.id}>
-              <span className={styles.billIdentity}>
-                <strong>{bill.patientName}</strong>
-                <small>{bill.id} · {bill.patientId} · {bill.service}</small>
-              </span>
-              <span className={styles.billAmount}>{bill.amount.toFixed(2)}</span>
-              {bill.paid ? (
-                <span className={`${styles.billStatus} ${styles.paidStatus}`}>Paid</span>
-              ) : (
-                <button
-                  className={styles.textButton}
-                  onClick={() => onMarkPaid(bill.id)}
-                  type="button"
-                >
-                  Mark paid
-                </button>
-              )}
-            </article>
-          ))
-        ) : (
-          <p className={styles.emptyState}>No {department} bills yet.</p>
-        )}
-      </div>
-
-      {department === "IPD" && (
-        <section className={styles.advanceSection} aria-labelledby="ipd-advance-title">
-          <div className={styles.advanceHeading}>
-            <div>
-              <span className={styles.sectionLabel}>IPD ADVANCES</span>
-              <h3 id="ipd-advance-title">Collect patient advance</h3>
-            </div>
-            <span className={styles.countBadge}>{advances.length} collected</span>
-          </div>
-          <form className={styles.billingForm} onSubmit={collectAdvance}>
-            <label className={styles.field}>
-              <span>Advance patient</span>
-              <select defaultValue="" name="advancePatientId" required>
-                <option disabled value="">
-                  Select an IPD patient
-                </option>
-                {patients.map((patient) => (
-                  <option key={patient.id} value={patient.id}>
-                    {patient.name} · {patient.id}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className={styles.field}>
-              <span>Advance amount collected <small>(local currency)</small></span>
-              <input
-                min="0.01"
-                name="advanceAmount"
-                placeholder="0.00"
-                required
-                step="0.01"
-                type="number"
-              />
-            </label>
-            <button
-              className={styles.registerButton}
-              disabled={!patients.length}
-              type="submit"
-            >
-              Record IPD advance
-            </button>
-          </form>
-
-          <div className={styles.advanceSummary}>
-            <span>Total advance collected</span>
-            <strong>{totalAdvance.toFixed(2)}</strong>
-          </div>
-          <div className={styles.billList}>
-            {advances.length ? (
-              advances.map((advance) => (
-                <article className={styles.billRow} key={advance.id}>
-                  <span className={styles.billIdentity}>
-                    <strong>{advance.patientName}</strong>
-                    <small>
-                      {advance.id} · {advance.patientId} · {advance.collectedAt}
-                    </small>
-                  </span>
-                  <span className={styles.billAmount}>{advance.amount.toFixed(2)}</span>
-                  <span className={`${styles.billStatus} ${styles.paidStatus}`}>
-                    Collected
-                  </span>
-                </article>
-              ))
-            ) : (
-              <p className={styles.emptyState}>No IPD advances collected yet.</p>
-            )}
-          </div>
-        </section>
-      )}
-    </section>
-  );
-}
 
 export default function ReceptionDesk() {
   const [activeDepartment, setActiveDepartment] = useState<Department>("OPD");
@@ -615,8 +383,6 @@ export default function ReceptionDesk() {
   const [dischargesSearch, setDischargesSearch] = useState("");
   const [emergencyDirectIpd, setEmergencyDirectIpd] = useState(false);
   const [message, setMessage] = useState("");
-  const [bills, setBills] = useState<Bill[]>([]);
-  const [advances, setAdvances] = useState<AdvanceCollection[]>([]);
   const refreshRecords = async () => {
     const records = await loadReceptionRecords();
     setOpdPatients(records.opdPatients);
@@ -661,22 +427,6 @@ export default function ReceptionDesk() {
     return discharges.filter((patient) => matchesIpdRecord(patient, query));
   }, [discharges, dischargesSearch]);
 
-  const opdPatientOptions = useMemo(
-    () => opdPatients.map(({ id, name }) => ({ id, name })),
-    [opdPatients],
-  );
-  const ipdPatientOptions = useMemo(
-    () => [...admissions, ...discharges].map(({ id, name }) => ({ id, name })),
-    [admissions, discharges],
-  );
-  const opdBills = useMemo(
-    () => bills.filter((bill) => bill.department === "OPD"),
-    [bills],
-  );
-  const ipdBills = useMemo(
-    () => bills.filter((bill) => bill.department === "IPD"),
-    [bills],
-  );
 
   async function registerOpdPatient(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -767,61 +517,6 @@ export default function ReceptionDesk() {
     }
   }
 
-  function createBill(
-    department: Department,
-    patientId: string,
-    service: string,
-    amount: number,
-  ) {
-    const patients = department === "OPD" ? opdPatientOptions : ipdPatientOptions;
-    const patient = patients.find((current) => current.id === patientId);
-    if (!patient) {
-      throw new Error(`Cannot create a ${department} bill for an unknown patient.`);
-    }
-
-    const billId = `BILL-${String(nextBillNumber).padStart(4, "0")}`;
-    setBills((current) => [
-      {
-        id: billId,
-        department,
-        patientId,
-        patientName: patient.name,
-        service,
-        amount,
-        paid: false,
-      },
-      ...current,
-    ]);
-    setNextBillNumber((current) => current + 1);
-    return billId;
-  }
-
-  function collectAdvance(patientId: string, amount: number) {
-    const patient = ipdPatientOptions.find((current) => current.id === patientId);
-    if (!patient) {
-      throw new Error(`Cannot record an IPD advance for an unknown patient.`);
-    }
-
-    const advanceId = `ADV-${String(nextAdvanceNumber).padStart(4, "0")}`;
-    setAdvances((current) => [
-      {
-        id: advanceId,
-        patientId,
-        patientName: patient.name,
-        amount,
-        collectedAt: "Just now",
-      },
-      ...current,
-    ]);
-    setNextAdvanceNumber((current) => current + 1);
-    return advanceId;
-  }
-
-  function markBillPaid(billId: string) {
-    setBills((current) =>
-      current.map((bill) => (bill.id === billId ? { ...bill, paid: true } : bill)),
-    );
-  }
 
   return (
     <div className={styles.reception}>
@@ -874,15 +569,6 @@ export default function ReceptionDesk() {
                   <p className={styles.actionMessage} role="status">{message}</p>
                 )}
               </section>
-              <BillingPanel
-                advances={advances}
-                bills={opdBills}
-                department="OPD"
-                onCollectAdvance={collectAdvance}
-                onCreateBill={createBill}
-                onMarkPaid={markBillPaid}
-                patients={opdPatientOptions}
-              />
             </div>
 
             <section className={styles.panel} aria-labelledby="opd-search-title">
@@ -970,15 +656,6 @@ export default function ReceptionDesk() {
                   <p className={styles.actionMessage} role="status">{message}</p>
                 )}
               </section>
-              <BillingPanel
-                advances={advances}
-                bills={ipdBills}
-                department="IPD"
-                onCollectAdvance={collectAdvance}
-                onCreateBill={createBill}
-                onMarkPaid={markBillPaid}
-                patients={ipdPatientOptions}
-              />
             </div>
 
             <div className={styles.workflowColumn}>
