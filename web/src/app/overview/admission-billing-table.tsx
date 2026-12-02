@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import {
   createAdmissionBill,
   loadAdmissionBilling,
@@ -18,6 +18,7 @@ type AdmissionRow = {
   age: number;
   gender: string;
   phone: string;
+  address: string;
   ward?: string;
   bedNo?: string;
   admittedAt: string;
@@ -29,6 +30,7 @@ type Props = {
   search: string;
   onSearchChange: (value: string) => void;
   onDischarge: (admission: AdmissionRow) => void;
+  onPatientUpdated: () => Promise<void>;
 };
 
 const currency = new Intl.NumberFormat("en-IN", {
@@ -57,6 +59,7 @@ export default function AdmissionBillingTable({
   search,
   onSearchChange,
   onDischarge,
+  onPatientUpdated,
 }: Props) {
   const [bills, setBills] = useState<BillingBill[]>([]);
   const [payments, setPayments] = useState<BillingPayment[]>([]);
@@ -197,7 +200,7 @@ export default function AdmissionBillingTable({
     if (gender === null || !gender.trim()) return;
     const phone = window.prompt("Mobile number:", admission.phone);
     if (phone === null) return;
-    const address = window.prompt("Address:");
+    const address = window.prompt("Address:", admission.address);
     if (address === null || !address.trim()) return;
     setBusyId(admission.admissionId);
     setMessage("Updating patient details…");
@@ -210,7 +213,8 @@ export default function AdmissionBillingTable({
         phone: phone.trim(),
         address: address.trim(),
       });
-      setMessage("Patient details updated. Refresh the reception records to see the changes.");
+      await onPatientUpdated();
+      setMessage("Patient details updated successfully.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Unable to update patient details.");
     } finally {
@@ -218,7 +222,7 @@ export default function AdmissionBillingTable({
     }
   }
 
-  const th: React.CSSProperties = {
+  const th: CSSProperties = {
     padding: "11px 12px",
     textAlign: "left",
     whiteSpace: "nowrap",
@@ -228,14 +232,14 @@ export default function AdmissionBillingTable({
     textTransform: "uppercase",
     borderBottom: "1px solid var(--muted-blue)",
   };
-  const td: React.CSSProperties = {
+  const td: CSSProperties = {
     padding: "12px",
     verticalAlign: "top",
     borderBottom: "1px solid var(--muted-blue)",
     color: "var(--off-white)",
     fontSize: 12,
   };
-  const action: React.CSSProperties = {
+  const action: CSSProperties = {
     border: "1px solid var(--muted-blue)",
     borderRadius: 7,
     background: "transparent",
