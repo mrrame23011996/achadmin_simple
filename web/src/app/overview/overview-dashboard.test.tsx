@@ -336,7 +336,7 @@ describe("hospital overview without seeded demo data", () => {
 
     fireEvent.click(screen.getByRole("tab", { name: "Monthly Payroll" }));
     fireEvent.click(screen.getByRole("button", { name: "Save payroll draft" }));
-    await waitFor(() => expect(operationsMocks.createPayrollDraft).toHaveBeenCalledWith(expect.any(String), [{ id: "employee-uuid", employeeNumber: "EMP-TEST-1", name: "Test Staff", role: "Nurse", department: "Nursing", shiftId: null, email: "", phone: "", monthlySalary: 25000, active: true }]));
+    await waitFor(() => expect(operationsMocks.createPayrollDraft).toHaveBeenCalledWith(expect.any(String), [{ id: "employee-uuid", monthlySalary: 25000 }]));
   });
 
   it("saves equipment registrations through Supabase", async () => {
@@ -366,6 +366,7 @@ describe("hospital overview without seeded demo data", () => {
     fireEvent.change(screen.getByLabelText("Department or team"), { target: { value: "Facilities" } });
     fireEvent.change(screen.getByLabelText("Location"), { target: { value: "Ward 1" } });
     fireEvent.change(screen.getByLabelText("Due date"), { target: { value: "2099-01-01" } });
+    await screen.findByRole("option", { name: "Test Staff · Nurse" });
     fireEvent.change(screen.getByLabelText("Assign direct work to staff"), { target: { value: "employee-uuid" } });
     fireEvent.click(screen.getByRole("button", { name: "Create and assign work" }));
     await waitFor(() => expect(operationsMocks.createEscalation).toHaveBeenCalledWith(expect.objectContaining({ title: "Check oxygen outlet", assignedStaffId: "employee-uuid", department: "Facilities" })));
