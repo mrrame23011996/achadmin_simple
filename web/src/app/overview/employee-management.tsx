@@ -152,7 +152,7 @@ export default function EmployeeManagement() {
   const [activeSection, setActiveSection] = useState<EmployeeSection>("directory");
   const [employees, setEmployees] = useState(initialEmployees);
   const [shifts, setShifts] = useState(initialShifts);
-  const [attendance, setAttendance] = useState(initialAttendance);
+  const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [leaveRequests, setLeaveRequests] = useState(initialLeaveRequests);
   const [staffAccessAccounts, setStaffAccessAccounts] = useState(
     initialStaffAccessAccounts,
