@@ -15,6 +15,7 @@ type AdmissionRow = {
   id: string;
   admissionId: string;
   patientId: string;
+  patientNumber?: string;
   name: string;
   age: number;
   gender: string;
@@ -220,7 +221,7 @@ export default function AdmissionsBillingTable({ admissions, onRefresh, onDischa
               const balance = totalBilled - totalPaid;
               return (
                 <tr key={admission.admissionId}>
-                  <td><strong>{admission.id}</strong></td>
+                  <td><strong>{admission.patientNumber ? `${admission.patientNumber} / ` : ""}{admission.id}</strong></td>
                   <td>
                     <strong>{admission.name}</strong>
                     <small>{admission.age} years · {admission.gender}</small>
