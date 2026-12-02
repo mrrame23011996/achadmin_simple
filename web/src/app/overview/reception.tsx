@@ -42,8 +42,10 @@ type Admission = PatientDetails & {
 };
 
 type Discharge = Admission & {
-  dischargedAt: string;
+  dischargedAt?: string;
 };
+
+type Department = "OPD" | "IPD";
 
 
 function readPatientDetails(form: HTMLFormElement): PatientDetails | null {
