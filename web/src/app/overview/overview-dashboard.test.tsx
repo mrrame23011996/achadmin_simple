@@ -325,7 +325,7 @@ describe("hospital overview without seeded demo data", () => {
   it("persists attendance and creates a monthly payroll draft", async () => {
     operationsMocks.loadEmployeeWorkspace.mockResolvedValue({
       employees: [{ id: "employee-uuid", employeeNumber: "EMP-TEST-1", name: "Test Staff", role: "Nurse", department: "Nursing", shiftId: null, email: "", phone: "", monthlySalary: 25000, active: true }],
-      shifts: [], attendance: [], leaveRequests: [], staffAccessAccounts: [], payrollRuns: [],
+      shifts: [], attendance: [], leaveRequests: [], staffAccessAccounts: [], payrollRuns: [{ id: "run-1", month: "2026-11", status: "draft" as const, totalGross: 25000, createdAt: "2026-11-30T10:00:00Z" }],
     });
     render(<OverviewDashboard />);
     fireEvent.click(screen.getByRole("button", { name: "Employees" }));
@@ -337,6 +337,7 @@ describe("hospital overview without seeded demo data", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Monthly Payroll" }));
     fireEvent.click(screen.getByRole("button", { name: "Save payroll draft" }));
     await waitFor(() => expect(operationsMocks.createPayrollDraft).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}$/), [expect.objectContaining({ id: "employee-uuid", monthlySalary: 25000 })]));
+    expect(await screen.findByText("DRAFT")).toBeDefined();
   });
 
   it("saves equipment registrations through Supabase", async () => {
