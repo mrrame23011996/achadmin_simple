@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - phase-1b-reception-integration
+      - remove-demo-data
   pull_request:
     branches:
       - main
