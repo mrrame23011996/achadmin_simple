@@ -402,12 +402,15 @@ describe("hospital overview without seeded demo data", () => {
     fillIpdPatientForm("Test Billing Patient");
     fireEvent.click(screen.getByRole("button", { name: "Register IPD patient" }));
 
-    const admissionsTable = await screen.findByRole("table");
-    for (const heading of ["Reg No./IP NO.", "Patient info", "Ward/Bed", "DOA", "Mobile no.", "Bills", "Actions"]) {
-      expect(within(admissionsTable).getByText(heading)).toBeDefined();
-    }
+    const admissionCard = await screen.findByRole("article", { name: "Admission for Mr Test Billing Patient" });
+    expect(within(admissionCard).getByText("Registration no.")).toBeDefined();
+    expect(within(admissionCard).getByText("Ward / Bed")).toBeDefined();
+    expect(within(admissionCard).getByText("Admitted on")).toBeDefined();
+    expect(within(admissionCard).getByText("Mobile")).toBeDefined();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.queryByText("Reg No./IP NO.")).toBeNull();
 
-    fireEvent.click(within(admissionsTable).getByRole("button", { name: "+ Add bill" }));
+    fireEvent.click(within(admissionCard).getByRole("button", { name: "+ Add bill" }));
     const billDialog = screen.getByRole("dialog");
     fireEvent.change(within(billDialog).getByLabelText("Service / charge"), { target: { value: "Room charge" } });
     fireEvent.change(within(billDialog).getByLabelText("Rate (₹)"), { target: { value: "850" } });
