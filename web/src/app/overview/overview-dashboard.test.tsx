@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import {
   cleanup,
   fireEvent,
@@ -16,8 +15,34 @@ const { replace, refresh, signOut } = vi.hoisted(() => ({
   signOut: vi.fn(),
 }));
 
+type MockReceptionRecord = {
+  id: string;
+  patientId: string;
+  admissionId?: string;
+  visitId?: string;
+  name: string;
+  age: number;
+  gender: string;
+  address: string;
+  phone: string;
+  patientNumber?: string;
+  visitAt?: string;
+  opdId?: string;
+  source?: string;
+  admittedAt?: string;
+  dischargedAt?: string;
+  attenderName?: string;
+  attenderRelation?: string;
+  attenderMobile?: string;
+  attenderAddress?: string;
+};
+
 const receptionMocks = vi.hoisted(() => {
-  const state = { opdPatients: [] as any[], admissions: [] as any[], discharges: [] as any[] };
+  const state = {
+    opdPatients: [] as MockReceptionRecord[],
+    admissions: [] as MockReceptionRecord[],
+    discharges: [] as MockReceptionRecord[],
+  };
   const reset = () => {
     state.opdPatients = [];
     state.admissions = [];
@@ -28,29 +53,62 @@ const receptionMocks = vi.hoisted(() => {
     admissions: [...state.admissions],
     discharges: [...state.discharges],
   }));
-  const registerOpdPatient = vi.fn(async (input: any) => {
-    const record = {
-      ...input, id: "OPD-1044", patientId: "patient-1", visitId: "visit-1",
-      patientNumber: "MR-2026-000001", visitAt: "2026-12-02T10:00:00+05:30",
+  const registerOpdPatient = vi.fn(async (input: Record<string, unknown>) => {
+    const record: MockReceptionRecord = {
+      id: "OPD-1044",
+      patientId: "patient-1",
+      visitId: "visit-1",
+      name: String(input.name ?? ""),
+      age: Number(input.age ?? 0),
+      gender: String(input.gender ?? ""),
+      address: String(input.address ?? ""),
+      phone: String(input.phone ?? ""),
+      patientNumber: "MR-2026-000001",
+      visitAt: "2026-12-02T10:00:00+05:30",
     };
     state.opdPatients.unshift(record);
-    return { full_name: input.name, patient_number: record.patientNumber, opd_number: record.id };
+    return { full_name: record.name, patient_number: record.patientNumber, opd_number: record.id };
   });
-  const registerDirectIpdPatient = vi.fn(async (input: any) => {
-    const record = {
-      ...input, id: "IPD-2036", admissionId: "admission-1", patientId: "patient-2",
-      source: input.emergency ? "Emergency" : "Direct", admittedAt: "2026-12-02T10:30:00+05:30",
+  const registerDirectIpdPatient = vi.fn(async (input: Record<string, unknown>) => {
+    const record: MockReceptionRecord = {
+      id: "IPD-2036",
+      admissionId: "admission-1",
+      patientId: "patient-2",
+      name: String(input.name ?? ""),
+      age: Number(input.age ?? 0),
+      gender: String(input.gender ?? ""),
+      address: String(input.address ?? ""),
+      phone: String(input.phone ?? ""),
+      patientNumber: "MR-2026-000002",
+      source: input.emergency ? "Emergency" : "Direct",
+      admittedAt: "2026-12-02T10:30:00+05:30",
+      attenderName: String(input.attenderName ?? ""),
+      attenderRelation: String(input.attenderRelation ?? ""),
+      attenderMobile: String(input.attenderMobile ?? ""),
+      attenderAddress: String(input.attenderAddress ?? ""),
     };
     state.admissions.unshift(record);
-    return { full_name: input.name, patient_number: "MR-2026-000002", ip_number: record.id };
+    return { full_name: record.name, patient_number: record.patientNumber, ip_number: record.id };
   });
-  const admitExistingOpdPatient = vi.fn(async (input: any) => {
-    const patient = state.opdPatients.find((item) => item.patientId === input.patientId);
-    const record = {
-      ...patient, id: "IPD-2036", admissionId: "admission-1", patientId: input.patientId,
-      opdId: "OPD-1044", source: "OPD", admittedAt: "2026-12-02T10:30:00+05:30",
-      attenderName: input.attenderName, attenderRelation: input.attenderRelation,
-      attenderMobile: input.attenderMobile, attenderAddress: input.attenderAddress,
+  const admitExistingOpdPatient = vi.fn(async (input: Record<string, unknown>) => {
+    const patient = state.opdPatients.find((item) => item.patientId === String(input.patientId));
+    const record: MockReceptionRecord = {
+      id: "IPD-2036",
+      admissionId: "admission-1",
+      patientId: String(input.patientId ?? ""),
+      name: patient?.name ?? "",
+      age: patient?.age ?? 0,
+      gender: patient?.gender ?? "",
+      address: patient?.address ?? "",
+      phone: patient?.phone ?? "",
+      patientNumber: patient?.patientNumber,
+      opdId: patient?.id,
+      source: "OPD",
+      admittedAt: "2026-12-02T10:30:00+05:30",
+      attenderName: String(input.attenderName ?? ""),
+      attenderRelation: String(input.attenderRelation ?? ""),
+      attenderMobile: String(input.attenderMobile ?? ""),
+      attenderAddress: String(input.attenderAddress ?? ""),
     };
     state.admissions.unshift(record);
     return { ip_number: record.id };
