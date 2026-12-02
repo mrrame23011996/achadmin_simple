@@ -158,10 +158,14 @@ export async function loadReceptionRecords(): Promise<{
     .map(mapAdmission)
     .filter((record): record is AdmissionRecord => record !== null);
 
+  const statusByAdmissionId = new Map(
+    ((admissionsResult.data ?? []) as AdmissionRow[]).map((row) => [row.id, row.status]),
+  );
+
   return {
     opdPatients,
-    admissions: allAdmissions.filter((record) => !record.dischargedAt),
-    discharges: allAdmissions.filter((record) => Boolean(record.dischargedAt)),
+    admissions: allAdmissions.filter((record) => statusByAdmissionId.get(record.admissionId) === "admitted"),
+    discharges: allAdmissions.filter((record) => statusByAdmissionId.get(record.admissionId) === "discharged"),
   };
 }
 
