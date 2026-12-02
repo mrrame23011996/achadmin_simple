@@ -7,13 +7,13 @@
 
 .page[data-theme="normal"] {
   color-scheme: light;
-  --deep-navy: #e4edf5;
+  --deep-navy: #f3f6f8;
   --dark-blue: #ffffff;
-  --teal: #167f73;
-  --mint: #b6eee1;
-  --off-white: #0b1724;
-  --blue-grey: #445e72;
-  --muted-blue: #c4d3e1;
+  --teal: #087f72;
+  --mint: #d9f2ea;
+  --off-white: #1b2b38;
+  --blue-grey: #526779;
+  --muted-blue: #d5e0e8;
 }
 
 .page[data-theme="normal"] .storyPanel::before {
@@ -847,4 +847,53 @@
   .inputWrap {
     transition: none;
   }
+}
+
+
+.page[data-theme="normal"] {
+  --deep-navy: #f3f6f8;
+  --dark-blue: #ffffff;
+  --teal: #087f72;
+  --mint: #d9f2ea;
+  --off-white: #1b2b38;
+  --blue-grey: #526779;
+  --muted-blue: #d5e0e8;
+}
+
+.page[data-theme="normal"] .storyPanel {
+  background:
+    radial-gradient(ellipse at 87% 68%, rgb(8 127 114 / 10%), transparent 38%),
+    radial-gradient(ellipse at 9% 12%, rgb(213 224 232 / 70%), transparent 36%),
+    var(--deep-navy);
+}
+
+.page[data-theme="normal"] .formPanel {
+  background:
+    radial-gradient(ellipse at 100% 0%, rgb(213 224 232 / 55%), transparent 40%),
+    var(--deep-navy);
+}
+
+.page[data-theme="normal"] .formWrap,
+.page[data-theme="normal"] .preview {
+  border-color: #d5e0e8;
+  box-shadow: 0 16px 42px rgb(28 53 72 / 9%);
+}
+
+.page[data-theme="normal"] .modeSwitch {
+  background: #edf2f5;
+}
+
+.page[data-theme="normal"] .modeSwitch .activeTab {
+  background: #dcebe6;
+  color: #17483f;
+}
+
+.page[data-theme="normal"] .themeSwitch button[aria-pressed="true"] {
+  background: #e4f1ed;
+  color: #17483f;
+}
+
+.page[data-theme="normal"] .setupNote {
+  border-color: #c8e5dc;
+  background: #edf7f3;
 }
