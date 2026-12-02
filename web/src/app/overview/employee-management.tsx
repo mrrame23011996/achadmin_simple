@@ -299,8 +299,16 @@ export default function EmployeeManagement() {
   async function savePayrollDraft() {
     if(!payrollMonth || !activeEmployees.length){setMessage("Choose a payroll month and ensure active employees exist.");return;}
     setIsSavingPayroll(true);
-    try { await createPayrollDraft(payrollMonth,activeEmployees); setMessage(`Draft payroll for ${periodLabel} was saved to Supabase. It contains base salary only.`); }
-    catch(error) { setMessage(error instanceof Error ? error.message : "Unable to create payroll draft."); }
+    if (payrollRuns.some((run) => run.month === payrollMonth)) {
+      setMessage("A payroll run already exists for this month. Select another month to create a new draft.");
+      return;
+    }
+    try {
+      await createPayrollDraft(payrollMonth, activeEmployees);
+      const data = await loadEmployeeWorkspace();
+      setPayrollRuns(data.payrollRuns);
+      setMessage(`Draft payroll for ${periodLabel} was saved to Supabase. It contains base salary only.`);
+    } catch(error) { setMessage(error instanceof Error ? error.message : "Unable to create payroll draft."); }
     finally { setIsSavingPayroll(false); }
   }
 
@@ -1554,7 +1562,7 @@ export default function EmployeeManagement() {
               <span>Estimated gross payroll</span>
               <strong>{formatAmount(monthlyPayroll)}</strong>
               <small>{activeEmployees.length} active employees · local currency</small>
-              <button className={styles.primaryButton} disabled={isSavingPayroll || !activeEmployees.length} onClick={() => void savePayrollDraft()} type="button">{isSavingPayroll ? "Saving draft…" : "Save payroll draft"}</button>
+              <button className={styles.primaryButton} disabled={isSavingPayroll || !activeEmployees.length || payrollRuns.some((run) => run.month === payrollMonth)} onClick={() => void savePayrollDraft()} type="button">{isSavingPayroll ? "Saving draft…" : "Save payroll draft"}</button>
             </div>
             <div className={styles.recordList}>
               {activeEmployees.map((employee) => (
