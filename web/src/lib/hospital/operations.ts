@@ -24,6 +24,12 @@ const supplyMap = (r: SupplyRow) => ({ id:r.id, itemCode:r.item_code, name:r.nam
 const requestMap = (r: SupplyRequestRow) => ({ id:r.id, requestNumber:r.request_number, employeeName:r.employee_name, department:r.department_name, supplyId:r.inventory_item_id, quantity:Number(r.quantity), reason:r.reason, status:r.status as "Pending" | "Approved" | "Declined" });
 const escalationMap = (r: EscalationRow) => ({ id:r.id, origin:r.origin as "Staff report" | "Owner assignment", title:r.title, description:r.description, department:r.department_name, location:r.location, reportedBy:r.reported_by_name, reportedAt:new Date(r.reported_at).toLocaleString("en-IN"), dueAt:new Date(r.due_at).toLocaleDateString("en-IN"), seriousness:r.seriousness as "Critical" | "High" | "Medium" | "Low", status:r.status as "Due" | "Overdue" | "Completed", statusBeforeCompletion:(r.status_before_completion ?? undefined) as "Due" | "Overdue" | undefined, assignedStaffId:r.assigned_employee_id ?? undefined });
 
+async function findDepartmentId(name: string) {
+  const { data, error } = await db().from("departments").select("id").ilike("name", name).maybeSingle();
+  throwIfError(error);
+  return (data?.id as string | undefined) ?? null;
+}
+
 async function getDepartmentId(name: string) {
   const client = db();
   const { data: existing, error } = await client.from("departments").select("id").ilike("name", name).maybeSingle();
@@ -50,7 +56,7 @@ export async function loadEmployeeWorkspace() {
     attendance: (attendance.data as AttendanceRow[]).map(attendanceMap),
     leaveRequests: (leave.data as LeaveRow[]).map(leaveMap),
     staffAccessAccounts: (access.data ?? []).map((r) => ({
-      employeeId:r.employee_id, username:r.username, status:r.access_status,
+      employeeId:r.employee_id, username:r.username, status:r.access_status as "Awaiting first login" | "Approval requested" | "Approved",
       passwordConfigured:r.password_configured, passwordResetCount:r.password_reset_count,
     })),
   };
@@ -66,8 +72,8 @@ export async function saveEmployeeRecord(input: { id?: string; name:string; role
   } else {
     const { data: last, error: numberError } = await client.from("employees").select("employee_number").order("created_at",{ascending:false}).limit(1).maybeSingle();
     throwIfError(numberError);
-    const next = last?.employee_number ? Number(String(last.employee_number).replace(/\\D/g,"")) + 1 : 1001;
-    const { error } = await client.from("employees").insert({ ...values, employee_number:`EMP-${next}` });
+    const employeeNumber = `EMP-${new Date().getFullYear()}-${Date.now()}`;
+    const { error } = await client.from("employees").insert({ ...values, employee_number:employeeNumber });
     throwIfError(error);
   }
 }
@@ -143,7 +149,7 @@ export async function loadFacilityWorkspace() {
 
 export async function createEquipment(input:{name:string;category:string;serialNumber:string;department:string;location:string;nextServiceDate:string;status:string}) {
   const client = db();
-  const departmentId = await getDepartmentId(input.department);
+  const departmentId = await findDepartmentId(input.department);
   const { error } = await client.from("equipment").insert({
     equipment_number:`EQ-${Date.now()}`,name:input.name,category:input.category,serial_number:input.serialNumber || null,
     department_id:departmentId,department_name:input.department,location:input.location,next_service_date:input.nextServiceDate || null,status:input.status,
