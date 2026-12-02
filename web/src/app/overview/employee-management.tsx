@@ -152,10 +152,6 @@ function getShiftName(shifts: Shift[], shiftId: string | null) {
   return shifts.find((shift) => shift.id === shiftId)?.name ?? "Unassigned";
 }
 
-function getTodayDateValue() {
-  return new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
-}
-
 export default function EmployeeManagement() {
   const [activeSection, setActiveSection] = useState<EmployeeSection>("directory");
   const [employees, setEmployees] = useState(initialEmployees);
@@ -174,7 +170,7 @@ export default function EmployeeManagement() {
   const [attendanceDate, setAttendanceDate] = useState("2026-12-02");
   const [attendanceMonth, setAttendanceMonth] = useState("2026-12");
   const [attendanceView, setAttendanceView] = useState<"daily" | "monthly">("daily");
-  const [payrollMonth, setPayrollMonth] = useState("");
+  const [payrollMonth, setPayrollMonth] = useState("2026-12");
   const [reportType, setReportType] = useState<ReportType>("employee-directory");
   const [message, setMessage] = useState("");
   const [staffAccessMessage, setStaffAccessMessage] = useState("");
@@ -182,17 +178,7 @@ export default function EmployeeManagement() {
   const [isSavingPayroll, setIsSavingPayroll] = useState(false);
 
   useEffect(() => {
-    const today = getTodayDateValue();
-    setAttendanceDate(today);
-    setAttendanceMonth(today.slice(0, 7));
-    setPayrollMonth(today.slice(0, 7));
-  }, []);
-
-  useEffect(() => {
     let active = true;
-    setAttendanceDate(getTodayDateValue());
-    setAttendanceMonth(getCurrentMonthValue());
-    setPayrollMonth(getCurrentMonthValue());
     loadEmployeeWorkspace().then((data) => {
       if (!active) return;
       setEmployees(data.employees); setShifts(data.shifts); setAttendance(data.attendance);
