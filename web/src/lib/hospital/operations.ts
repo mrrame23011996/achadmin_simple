@@ -1,0 +1,225 @@
+import { createClient } from "@/lib/supabase/browser";
+
+type EmployeeRow = {
+  id: string; employee_number: string; full_name: string; job_title: string;
+  department_name: string | null; shift_id: string | null; email: string | null;
+  phone: string | null; monthly_salary: number; employment_status: string;
+};
+type ShiftRow = { id: string; name: string; start_time: string; end_time: string };
+type AttendanceRow = { employee_id: string; attendance_date: string; status: string; late_arrival_time: string | null; late_entry_details: string | null };
+type LeaveRow = { id: string; employee_id: string; leave_type: string; start_date: string; end_date: string; reason: string; status: string };
+type EquipmentRow = { id: string; equipment_number: string; name: string; category: string; serial_number: string | null; department_name: string | null; location: string | null; next_service_date: string | null; status: string };
+type SupplyRow = { id: string; item_code: string; name: string; category: string; quantity: number; unit: string; reorder_level: number };
+type SupplyRequestRow = { id: string; request_number: string; employee_name: string; department_name: string; inventory_item_id: string; quantity: number; reason: string; status: string };
+type EscalationRow = { id: string; escalation_number: string; origin: string; title: string; description: string; department_name: string; location: string; reported_by_name: string; reported_at: string; due_at: string; seriousness: string; status: string; status_before_completion: string | null; assigned_employee_id: string | null };
+
+const db = () => createClient();
+const throwIfError = (error: { message: string } | null) => { if (error) throw new Error(error.message); };
+const employeeMap = (r: EmployeeRow) => ({ id:r.id, employeeNumber:r.employee_number, name:r.full_name, role:r.job_title, department:r.department_name ?? "", shiftId:r.shift_id, email:r.email ?? "", phone:r.phone ?? "", monthlySalary:Number(r.monthly_salary), active:r.employment_status === "active" });
+const shiftMap = (r: ShiftRow) => ({ id:r.id, name:r.name, startTime:r.start_time.slice(0,5), endTime:r.end_time.slice(0,5) });
+const attendanceMap = (r: AttendanceRow) => ({ employeeId:r.employee_id, date:r.attendance_date, status:r.status, lateArrivalTime:r.late_arrival_time?.slice(0,5) ?? "", lateEntryDetails:r.late_entry_details ?? "" });
+const leaveMap = (r: LeaveRow) => ({ id:r.id, employeeId:r.employee_id, leaveType:r.leave_type, startDate:r.start_date, endDate:r.end_date, reason:r.reason, status:r.status });
+const equipmentMap = (r: EquipmentRow) => ({ id:r.id, name:r.name, category:r.category, serialNumber:r.serial_number ?? "", department:r.department_name ?? "", location:r.location ?? "", nextServiceDate:r.next_service_date ?? "", status:r.status });
+const supplyMap = (r: SupplyRow) => ({ id:r.id, itemCode:r.item_code, name:r.name, category:r.category, quantity:Number(r.quantity), unit:r.unit, reorderLevel:Number(r.reorder_level) });
+const requestMap = (r: SupplyRequestRow) => ({ id:r.id, requestNumber:r.request_number, employeeName:r.employee_name, department:r.department_name, supplyId:r.inventory_item_id, quantity:Number(r.quantity), reason:r.reason, status:r.status });
+const escalationMap = (r: EscalationRow) => ({ id:r.id, origin:r.origin, title:r.title, description:r.description, department:r.department_name, location:r.location, reportedBy:r.reported_by_name, reportedAt:new Date(r.reported_at).toLocaleString("en-IN"), dueAt:new Date(r.due_at).toLocaleDateString("en-IN"), seriousness:r.seriousness, status:r.status, statusBeforeCompletion:r.status_before_completion ?? undefined, assignedStaffId:r.assigned_employee_id ?? undefined });
+
+async function getDepartmentId(name: string) {
+  const client = db();
+  const { data: existing, error } = await client.from("departments").select("id").ilike("name", name).maybeSingle();
+  throwIfError(error);
+  if (existing) return existing.id as string;
+  const { data, error: insertError } = await client.from("departments").insert({ name }).select("id").single();
+  throwIfError(insertError);
+  return data.id as string;
+}
+
+export async function loadEmployeeWorkspace() {
+  const client = db();
+  const [employees, shifts, attendance, leave, access] = await Promise.all([
+    client.from("employees").select("id,employee_number,full_name,job_title,department_name,shift_id,email,phone,monthly_salary,employment_status").order("full_name"),
+    client.from("shifts").select("id,name,start_time,end_time").eq("is_active", true).order("start_time"),
+    client.from("attendance_records").select("employee_id,attendance_date,status,late_arrival_time,late_entry_details").order("attendance_date", { ascending: false }).limit(5000),
+    client.from("leave_requests").select("id,employee_id,leave_type,start_date,end_date,reason,status").order("created_at", { ascending: false }),
+    client.from("staff_access_accounts").select("employee_id,username,access_status,password_configured,password_reset_count"),
+  ]);
+  [employees, shifts, attendance, leave, access].forEach((r) => throwIfError(r.error));
+  return {
+    employees: (employees.data as EmployeeRow[]).map(employeeMap),
+    shifts: (shifts.data as ShiftRow[]).map(shiftMap),
+    attendance: (attendance.data as AttendanceRow[]).map(attendanceMap),
+    leaveRequests: (leave.data as LeaveRow[]).map(leaveMap),
+    staffAccessAccounts: (access.data ?? []).map((r) => ({
+      employeeId:r.employee_id, username:r.username, status:r.access_status,
+      passwordConfigured:r.password_configured, passwordResetCount:r.password_reset_count,
+    })),
+  };
+}
+
+export async function saveEmployeeRecord(input: { id?: string; name:string; role:string; department:string; shiftId:string|null; email:string; phone:string; monthlySalary:number; active?:boolean }) {
+  const client = db();
+  const departmentId = await getDepartmentId(input.department);
+  const values = { full_name:input.name, job_title:input.role, department_id:departmentId, department_name:input.department, shift_id:input.shiftId, email:input.email || null, phone:input.phone || null, monthly_salary:input.monthlySalary, employment_status:input.active === false ? "inactive" : "active", updated_at:new Date().toISOString() };
+  if (input.id) {
+    const { error } = await client.from("employees").update(values).eq("id",input.id);
+    throwIfError(error);
+  } else {
+    const { data: last, error: numberError } = await client.from("employees").select("employee_number").order("created_at",{ascending:false}).limit(1).maybeSingle();
+    throwIfError(numberError);
+    const next = last?.employee_number ? Number(String(last.employee_number).replace(/\\D/g,"")) + 1 : 1001;
+    const { error } = await client.from("employees").insert({ ...values, employee_number:`EMP-${next}` });
+    throwIfError(error);
+  }
+}
+
+export async function setEmployeeActive(id:string, active:boolean) {
+  const { error } = await db().from("employees").update({ employment_status:active ? "active" : "inactive", updated_at:new Date().toISOString() }).eq("id",id);
+  throwIfError(error);
+}
+
+export async function saveShift(input:{name:string;startTime:string;endTime:string}) {
+  const { error } = await db().from("shifts").insert({name:input.name,start_time:input.startTime,end_time:input.endTime});
+  throwIfError(error);
+}
+
+export async function saveAttendance(input:{employeeId:string;date:string;status:string;lateArrivalTime?:string;lateEntryDetails?:string}) {
+  const client = db();
+  const { data:{user}, error:authError } = await client.auth.getUser();
+  throwIfError(authError);
+  if (input.status === "Unmarked") {
+    const { error } = await client.from("attendance_records").delete().eq("employee_id",input.employeeId).eq("attendance_date",input.date);
+    throwIfError(error);
+    return;
+  }
+  const { error } = await client.from("attendance_records").upsert({
+    employee_id:input.employeeId, attendance_date:input.date, status:input.status,
+    late_arrival_time:input.status === "Late entry" && input.lateArrivalTime ? input.lateArrivalTime : null,
+    late_entry_details:input.status === "Late entry" ? input.lateEntryDetails ?? null : null,
+    marked_by:user?.id ?? null, updated_at:new Date().toISOString(),
+  }, { onConflict:"employee_id,attendance_date" });
+  throwIfError(error);
+}
+
+export async function saveLeaveDecision(id:string,status:"Approved"|"Declined") {
+  const client = db();
+  const { data:{user}, error:authError } = await client.auth.getUser();
+  throwIfError(authError);
+  const { error } = await client.from("leave_requests").update({status,reviewed_by:user?.id ?? null,reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",id);
+  throwIfError(error);
+}
+
+export async function createPayrollDraft(month:string, employees:Array<{id:string;monthlySalary:number}>) {
+  const client = db();
+  const { data:{user}, error:authError } = await client.auth.getUser();
+  throwIfError(authError);
+  const { data:run, error } = await client.from("payroll_runs").insert({
+    payroll_month:`${month}-01`, status:"draft",
+    total_gross:employees.reduce((sum,e)=>sum+e.monthlySalary,0),
+    created_by:user?.id ?? null,
+    notes:"Base salary draft only. Attendance, overtime, deductions and statutory calculations are not included.",
+  }).select("id").single();
+  throwIfError(error);
+  const items = employees.map((e)=>({payroll_run_id:run.id,employee_id:e.id,base_salary:e.monthlySalary,allowances:0,deductions:0,gross_pay:e.monthlySalary,net_pay:e.monthlySalary,payment_status:"pending"}));
+  if (items.length) {
+    const { error:itemError } = await client.from("payroll_items").insert(items);
+    if (itemError) {
+      await client.from("payroll_runs").delete().eq("id",run.id);
+      throw new Error(itemError.message);
+    }
+  }
+  return run.id as string;
+}
+
+export async function loadFacilityWorkspace() {
+  const client = db();
+  const [equipment,supplies,requests] = await Promise.all([
+    client.from("equipment").select("id,equipment_number,name,category,serial_number,department_name,location,next_service_date,status").order("created_at",{ascending:false}),
+    client.from("inventory_items").select("id,item_code,name,category,quantity,unit,reorder_level").order("name"),
+    client.from("supply_requests").select("id,request_number,employee_name,department_name,inventory_item_id,quantity,reason,status").order("created_at",{ascending:false}),
+  ]);
+  [equipment,supplies,requests].forEach((r)=>throwIfError(r.error));
+  return {equipment:(equipment.data as EquipmentRow[]).map(equipmentMap),supplies:(supplies.data as SupplyRow[]).map(supplyMap),supplyRequests:(requests.data as SupplyRequestRow[]).map(requestMap)};
+}
+
+export async function createEquipment(input:{name:string;category:string;serialNumber:string;department:string;location:string;nextServiceDate:string;status:string}) {
+  const client = db();
+  const departmentId = await getDepartmentId(input.department);
+  const { error } = await client.from("equipment").insert({
+    equipment_number:`EQ-${Date.now()}`,name:input.name,category:input.category,serial_number:input.serialNumber || null,
+    department_id:departmentId,department_name:input.department,location:input.location,next_service_date:input.nextServiceDate || null,status:input.status,
+  });
+  throwIfError(error);
+}
+
+export async function changeEquipmentStatus(id:string,status:string) {
+  const {error}=await db().from("equipment").update({status,updated_at:new Date().toISOString()}).eq("id",id);
+  throwIfError(error);
+}
+
+export async function createSupply(input:{name:string;category:string;unit:string;quantity:number;reorderLevel:number}) {
+  const client=db();
+  const {error}=await client.from("inventory_items").insert({item_code:`STK-${Date.now()}`,name:input.name,category:input.category,unit:input.unit,quantity:input.quantity,reorder_level:input.reorderLevel});
+  throwIfError(error);
+}
+
+export async function restockInventory(id:string,quantity:number) {
+  const {error}=await db().rpc("record_inventory_movement",{p_inventory_item_id:id,p_movement_type:"restock",p_quantity:quantity,p_notes:"Stock received"});
+  throwIfError(error);
+}
+
+export async function decideSupplyRequest(id:string,status:"Approved"|"Declined") {
+  const {error}=await db().rpc("review_supply_request",{p_request_id:id,p_status:status});
+  throwIfError(error);
+}
+
+export async function loadEscalationWorkspace() {
+  const client=db();
+  const [escalations,employees]=await Promise.all([
+    client.from("escalations").select("id,escalation_number,origin,title,description,department_name,location,reported_by_name,reported_at,due_at,seriousness,status,status_before_completion,assigned_employee_id").order("created_at",{ascending:false}),
+    client.from("employees").select("id,full_name,job_title").eq("employment_status","active").order("full_name"),
+  ]);
+  [escalations,employees].forEach((r)=>throwIfError(r.error));
+  return {
+    escalations:(escalations.data as EscalationRow[]).map(escalationMap),
+    staffDirectory:(employees.data ?? []).map((r)=>({id:r.id,name:r.full_name,role:r.job_title})),
+  };
+}
+
+export async function createEscalation(input:{title:string;description:string;department:string;location:string;seriousness:string;dueDate:string;assignedStaffId:string}) {
+  const client=db();
+  const {data:{user},error:authError}=await client.auth.getUser(); throwIfError(authError);
+  const dueAt=new Date(`${input.dueDate}T23:59:59+05:30`).toISOString();
+  const {data,error}=await client.from("escalations").insert({
+    escalation_number:`ESC-${Date.now()}`,origin:"Owner assignment",title:input.title,description:input.description,
+    department_name:input.department,location:input.location,reported_by_name:"Hospital owner",
+    reported_at:new Date().toISOString(),due_at:dueAt,seriousness:input.seriousness,
+    status:new Date(input.dueDate+"T00:00:00").getTime()<new Date(new Date().toDateString()).getTime()?"Overdue":"Due",
+    assigned_employee_id:input.assignedStaffId,created_by:user?.id ?? null,
+  }).select("id").single();
+  throwIfError(error);
+  const {error:eventError}=await client.from("escalation_events").insert({escalation_id:data.id,event_type:"created",details:"Owner created and assigned this work.",actor_user_id:user?.id ?? null});
+  throwIfError(eventError);
+}
+
+export async function assignEscalation(id:string,employeeId:string) {
+  const client=db();
+  const {data:{user},error:authError}=await client.auth.getUser(); throwIfError(authError);
+  const {error}=await client.from("escalations").update({assigned_employee_id:employeeId,updated_at:new Date().toISOString()}).eq("id",id);
+  throwIfError(error);
+  const {error:eventError}=await client.from("escalation_events").insert({escalation_id:id,event_type:"assigned",details:`Assigned to employee ${employeeId}`,actor_user_id:user?.id ?? null});
+  throwIfError(eventError);
+}
+
+export async function toggleEscalationCompletion(input:{id:string;status:string;statusBeforeCompletion?:string}) {
+  const client=db();
+  const {data:{user},error:authError}=await client.auth.getUser(); throwIfError(authError);
+  const completing=input.status!=="Completed";
+  const nextStatus=completing?"Completed":input.statusBeforeCompletion ?? "Due";
+  const {error}=await client.from("escalations").update({
+    status:nextStatus,status_before_completion:completing?input.status: null,
+    completed_at:completing?new Date().toISOString():null,updated_at:new Date().toISOString(),
+  }).eq("id",input.id);
+  throwIfError(error);
+  const {error:eventError}=await client.from("escalation_events").insert({escalation_id:input.id,event_type:completing?"completed":"reopened",details:`Status changed to ${nextStatus}`,actor_user_id:user?.id ?? null});
+  throwIfError(eventError);
+}
