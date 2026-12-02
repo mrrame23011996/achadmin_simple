@@ -804,7 +804,10 @@ describe("hospital overview", () => {
   it("shows the requested admissions columns and saves bills and advances", async () => {
     vi.spyOn(window, "prompt")
       .mockReturnValueOnce("Room charge")
+      .mockReturnValueOnce("1")
       .mockReturnValueOnce("850")
+      .mockReturnValueOnce("0")
+      .mockReturnValueOnce("0")
       .mockReturnValueOnce("400")
       .mockReturnValueOnce("cash");
     render(<OverviewDashboard />);
@@ -829,7 +832,10 @@ describe("hospital overview", () => {
         patientId: "patient-2",
         admissionId: "admission-1",
         serviceName: "Room charge",
+        quantity: 1,
         unitPrice: 850,
+        discount: 0,
+        tax: 0,
       }),
     ));
 
