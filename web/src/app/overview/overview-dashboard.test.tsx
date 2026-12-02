@@ -304,7 +304,7 @@ describe("hospital overview without seeded demo data", () => {
     fireEvent.change(screen.getByLabelText("Role"), { target: { value: "Nurse" } });
     fireEvent.change(screen.getByLabelText("Department"), { target: { value: "Nursing" } });
     fireEvent.change(screen.getByLabelText("Monthly salary (local currency)"), { target: { value: "25000" } });
-    fireEvent.click(screen.getByRole("button", { name: "Add employee", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Add employee" }));
     await waitFor(() => expect(operationsMocks.saveEmployeeRecord).toHaveBeenCalledWith(expect.objectContaining({ name: "Test Staff", role: "Nurse", department: "Nursing", monthlySalary: 25000 })));
 
     fireEvent.click(screen.getByRole("tab", { name: "Shifts" }));
