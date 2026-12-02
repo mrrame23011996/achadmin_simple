@@ -124,6 +124,35 @@ const receptionMocks = vi.hoisted(() => {
   return { state, reset, loadReceptionRecords, registerOpdPatient, registerDirectIpdPatient, admitExistingOpdPatient, dischargeAdmission };
 });
 
+type TestStaffMember = { id: string; name: string; role: string };
+
+type TestEmployee = {
+  id: string; employeeNumber: string; name: string; role: string; department: string;
+  shiftId: string | null; email: string; phone: string; monthlySalary: number; active: boolean;
+};
+
+const operationsMocks = vi.hoisted(() => ({
+  loadEmployeeWorkspace: vi.fn(async () => ({ employees: [] as TestEmployee[], shifts: [] as Array<{id:string;name:string;startTime:string;endTime:string}>, attendance: [] as Array<{employeeId:string;date:string;status:string;lateArrivalTime:string;lateEntryDetails:string}>, leaveRequests: [] as Array<{id:string;employeeId:string;leaveType:string;startDate:string;endDate:string;reason:string;status:string}>, staffAccessAccounts: [] as Array<{employeeId:string;username:string;status:string;passwordConfigured:boolean;passwordResetCount:number}>, payrollRuns: [] as Array<{id:string;month:string;status:"draft"|"approved"|"paid";totalGross:number;createdAt:string}> })),
+  saveEmployeeRecord: vi.fn(async () => undefined),
+  saveShift: vi.fn(async () => undefined),
+  saveAttendance: vi.fn(async () => undefined),
+  saveLeaveDecision: vi.fn(async () => undefined),
+  setEmployeeActive: vi.fn(async () => undefined),
+  createPayrollDraft: vi.fn(async () => "payroll-run-id"),
+  loadFacilityWorkspace: vi.fn(async () => ({ equipment: [], supplies: [], supplyRequests: [] })),
+  createEquipment: vi.fn(async () => undefined),
+  changeEquipmentStatus: vi.fn(async () => undefined),
+  createSupply: vi.fn(async () => undefined),
+  restockInventory: vi.fn(async () => undefined),
+  decideSupplyRequest: vi.fn(async () => undefined),
+  loadEscalationWorkspace: vi.fn(async () => ({ escalations: [] as Array<Record<string, unknown>>, staffDirectory: [] as TestStaffMember[] })),
+  createEscalation: vi.fn(async () => undefined),
+  assignEscalation: vi.fn(async () => undefined),
+  toggleEscalationCompletion: vi.fn(async () => undefined),
+}));
+
+vi.mock("@/lib/hospital/operations", () => operationsMocks);
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace, refresh }),
 }));
@@ -165,6 +194,7 @@ afterEach(() => {
   billingMocks.createAdmissionBill.mockClear();
   billingMocks.recordAdmissionPayment.mockClear();
   billingMocks.updateAdmissionPatient.mockClear();
+  Object.values(operationsMocks).forEach((mock) => mock.mockClear());
   vi.restoreAllMocks();
 });
 
@@ -271,6 +301,76 @@ describe("hospital overview without seeded demo data", () => {
     expect(screen.getByText("No equipment matches this search.")).toBeDefined();
     fireEvent.click(screen.getByRole("tab", { name: "Supply Requests" }));
     expect(screen.getByText("No supply requests to review.")).toBeDefined();
+  });
+
+  it("saves employee and shift changes through Supabase operations", async () => {
+    render(<OverviewDashboard />);
+    fireEvent.click(screen.getByRole("button", { name: "Employees" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add employee" }));
+    fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Test Staff" } });
+    fireEvent.change(screen.getByLabelText("Role"), { target: { value: "Nurse" } });
+    fireEvent.change(screen.getByLabelText("Department"), { target: { value: "Nursing" } });
+    fireEvent.change(screen.getByLabelText("Monthly salary (local currency)"), { target: { value: "25000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add employee" }));
+    await waitFor(() => expect(operationsMocks.saveEmployeeRecord).toHaveBeenCalledWith(expect.objectContaining({ name: "Test Staff", role: "Nurse", department: "Nursing", monthlySalary: 25000 })));
+
+    fireEvent.click(screen.getByRole("tab", { name: "Shifts" }));
+    fireEvent.change(screen.getByLabelText("Shift name"), { target: { value: "Night" } });
+    fireEvent.change(screen.getByLabelText("Start time"), { target: { value: "20:00" } });
+    fireEvent.change(screen.getByLabelText("End time"), { target: { value: "08:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create custom shift" }));
+    await waitFor(() => expect(operationsMocks.saveShift).toHaveBeenCalledWith({ name: "Night", startTime: "20:00", endTime: "08:00" }));
+  });
+
+  it("persists attendance and creates a monthly payroll draft", async () => {
+    operationsMocks.loadEmployeeWorkspace.mockResolvedValue({
+      employees: [{ id: "employee-uuid", employeeNumber: "EMP-TEST-1", name: "Test Staff", role: "Nurse", department: "Nursing", shiftId: null, email: "", phone: "", monthlySalary: 25000, active: true }],
+      shifts: [], attendance: [], leaveRequests: [], staffAccessAccounts: [], payrollRuns: [{ id: "run-1", month: "2026-11", status: "draft" as const, totalGross: 25000, createdAt: "2026-11-30T10:00:00Z" }],
+    });
+    render(<OverviewDashboard />);
+    fireEvent.click(screen.getByRole("button", { name: "Employees" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Attendance" }));
+    const attendanceControl = await screen.findByRole("combobox", { name: "Attendance for Test Staff" });
+    fireEvent.change(attendanceControl, { target: { value: "Present" } });
+    await waitFor(() => expect(operationsMocks.saveAttendance).toHaveBeenCalledWith(expect.objectContaining({ employeeId: "employee-uuid", status: "Present" })));
+
+    fireEvent.click(screen.getByRole("tab", { name: "Monthly Payroll" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save payroll draft" }));
+    await waitFor(() => expect(operationsMocks.createPayrollDraft).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}$/), [expect.objectContaining({ id: "employee-uuid", monthlySalary: 25000 })]));
+    expect(await screen.findByText(/DRAFT/)).toBeDefined();
+  });
+
+  it("saves equipment registrations through Supabase", async () => {
+    render(<OverviewDashboard />);
+    fireEvent.click(screen.getByRole("button", { name: "Facilities" }));
+    fireEvent.click(screen.getByRole("button", { name: "Register equipment" }));
+    fireEvent.change(screen.getByLabelText("Equipment name"), { target: { value: "Oxygen concentrator" } });
+    fireEvent.change(screen.getByLabelText("Category"), { target: { value: "Respiratory" } });
+    fireEvent.change(screen.getByLabelText("Serial or asset number"), { target: { value: "OXY-TEST-1" } });
+    fireEvent.change(screen.getByLabelText("Department"), { target: { value: "Respiratory" } });
+    fireEvent.change(screen.getByLabelText("Location"), { target: { value: "Ward 1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save equipment" }));
+    await waitFor(() => expect(operationsMocks.createEquipment).toHaveBeenCalledWith(expect.objectContaining({ name: "Oxygen concentrator", category: "Respiratory", serialNumber: "OXY-TEST-1", department: "Respiratory", location: "Ward 1" })));
+  });
+
+  it("creates owner-assigned escalations using the live staff directory", async () => {
+    operationsMocks.loadEscalationWorkspace.mockResolvedValueOnce({
+      escalations: [],
+      staffDirectory: [{ id: "employee-uuid", name: "Test Staff", role: "Nurse" }],
+    });
+    render(<OverviewDashboard />);
+    fireEvent.click(screen.getByRole("button", { name: "Escalations" }));
+    fireEvent.click(screen.getByRole("button", { name: "Assign other work" }));
+    await screen.findByRole("option", { name: "Test Staff · Nurse" });
+    fireEvent.change(screen.getByLabelText("Work title"), { target: { value: "Check oxygen outlet" } });
+    fireEvent.change(screen.getByLabelText("Work details"), { target: { value: "Inspect the outlet and report findings." } });
+    fireEvent.change(screen.getByLabelText("Department or team"), { target: { value: "Facilities" } });
+    fireEvent.change(screen.getByLabelText("Location"), { target: { value: "Ward 1" } });
+    fireEvent.change(screen.getByLabelText("Due date"), { target: { value: "2099-01-01" } });
+    await screen.findByRole("option", { name: "Test Staff · Nurse" });
+    fireEvent.change(screen.getByLabelText("Assign direct work to staff"), { target: { value: "employee-uuid" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create and assign work" }));
+    await waitFor(() => expect(operationsMocks.createEscalation).toHaveBeenCalledWith(expect.objectContaining({ title: "Check oxygen outlet", assignedStaffId: "employee-uuid", department: "Facilities" })));
   });
 
   it("registers an OPD patient and retrieves it from the reception records", async () => {

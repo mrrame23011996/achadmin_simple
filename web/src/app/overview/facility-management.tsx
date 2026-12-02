@@ -1,12 +1,14 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { changeEquipmentStatus, createEquipment, createSupply, decideSupplyRequest, loadFacilityWorkspace, restockInventory } from "@/lib/hospital/operations";
 import styles from "./facility-management.module.css";
 
 type EquipmentStatus = "Operational" | "Maintenance" | "Out of service";
 
 type Equipment = {
   id: string;
+  equipmentNumber: string;
   name: string;
   category: string;
   serialNumber: string;
@@ -18,6 +20,7 @@ type Equipment = {
 
 type Supply = {
   id: string;
+  itemCode: string;
   name: string;
   category: string;
   quantity: number;
@@ -29,6 +32,7 @@ type SupplyRequestStatus = "Pending" | "Approved" | "Declined";
 
 type SupplyRequest = {
   id: string;
+  requestNumber: string;
   employeeName: string;
   department: string;
   supplyId: string;
@@ -88,8 +92,18 @@ export default function FacilityManagement() {
   const [showEquipmentForm, setShowEquipmentForm] = useState(false);
   const [showSupplyForm, setShowSupplyForm] = useState(false);
   const [message, setMessage] = useState("");
-  const [nextEquipmentNumber, setNextEquipmentNumber] = useState(1004);
-  const [nextSupplyNumber, setNextSupplyNumber] = useState(204);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    loadFacilityWorkspace().then((data) => {
+      if (!active) return;
+      setEquipment(data.equipment); setSupplies(data.supplies); setSupplyRequests(data.supplyRequests);
+    }).catch((error: unknown) => {
+      if (active) setMessage(error instanceof Error ? error.message : "Unable to load facility records.");
+    }).finally(() => { if (active) setIsLoading(false); });
+    return () => { active = false; };
+  }, []);
 
   const filteredEquipment = useMemo(() => {
     const query = equipmentSearch.trim().toLowerCase();
@@ -108,168 +122,57 @@ export default function FacilityManagement() {
     (request) => request.status === "Pending",
   ).length;
 
-  function addEquipment(event: FormEvent<HTMLFormElement>) {
+  async function addEquipment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const formData = new FormData(form);
-    const name = String(formData.get("name") ?? "").trim();
-    const category = String(formData.get("category") ?? "").trim();
-    const serialNumber = String(formData.get("serialNumber") ?? "").trim();
-    const department = String(formData.get("department") ?? "").trim();
-    const location = String(formData.get("location") ?? "").trim();
-    const nextServiceDate = String(formData.get("nextServiceDate") ?? "");
-    const status = String(formData.get("status") ?? "");
-
-    if (
-      !name ||
-      !category ||
-      !serialNumber ||
-      !department ||
-      !location ||
-      !isEquipmentStatus(status)
-    ) {
-      setMessage("Complete the equipment details before registering the asset.");
-      return;
-    }
-
-    const newEquipment: Equipment = {
-      id: `EQ-${nextEquipmentNumber}`,
-      name,
-      category,
-      serialNumber,
-      department,
-      location,
-      nextServiceDate,
-      status,
-    };
-    setEquipment((current) => [newEquipment, ...current]);
-    setNextEquipmentNumber((current) => current + 1);
-    setMessage(`${name} was added to the equipment register.`);
-    setShowEquipmentForm(false);
-    form.reset();
+    const form=event.currentTarget; const formData=new FormData(form);
+    const name=String(formData.get("name")??"").trim(); const category=String(formData.get("category")??"").trim();
+    const serialNumber=String(formData.get("serialNumber")??"").trim(); const department=String(formData.get("department")??"").trim();
+    const location=String(formData.get("location")??"").trim(); const nextServiceDate=String(formData.get("nextServiceDate")??"");
+    const status=String(formData.get("status")??"");
+    if(!name||!category||!department||!location||!isEquipmentStatus(status)){setMessage("Complete the equipment details before registering the asset.");return;}
+    try { await createEquipment({name,category,serialNumber,department,location,nextServiceDate,status}); const data=await loadFacilityWorkspace(); setEquipment(data.equipment); setMessage(`${name} was added to the equipment register.`); setShowEquipmentForm(false); form.reset(); }
+    catch(error){setMessage(error instanceof Error?error.message:"Unable to save equipment.");}
   }
 
-  function updateEquipmentStatus(equipmentId: string, value: string) {
-    if (!isEquipmentStatus(value)) {
-      setMessage("Choose a valid equipment status.");
-      return;
-    }
-    setEquipment((current) =>
-      current.map((item) =>
-        item.id === equipmentId
-          ? { ...item, status: value }
-          : item,
-      ),
-    );
-    setMessage("Equipment status updated.");
+  async function updateEquipmentStatus(equipmentId: string, value: string) {
+    if(!isEquipmentStatus(value)){setMessage("Choose a valid equipment status.");return;}
+    try { await changeEquipmentStatus(equipmentId,value); setEquipment((current)=>current.map((item)=>item.id===equipmentId?{...item,status:value}:item)); setMessage("Equipment status updated."); }
+    catch(error){setMessage(error instanceof Error?error.message:"Unable to update equipment status.");}
   }
 
-  function addSupply(event: FormEvent<HTMLFormElement>) {
+  async function addSupply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const formData = new FormData(form);
-    const name = String(formData.get("name") ?? "").trim();
-    const category = String(formData.get("category") ?? "").trim();
-    const unit = String(formData.get("unit") ?? "").trim();
-    const quantity = Number(formData.get("quantity"));
-    const reorderLevel = Number(formData.get("reorderLevel"));
-
-    if (
-      !name ||
-      !category ||
-      !unit ||
-      !Number.isInteger(quantity) ||
-      quantity < 0 ||
-      !Number.isInteger(reorderLevel) ||
-      reorderLevel < 0
-    ) {
-      setMessage("Enter a supply name, unit, and valid whole-number stock levels.");
-      return;
-    }
-    if (supplies.some((supply) => supply.name.toLowerCase() === name.toLowerCase())) {
-      setMessage("A supply with this name already exists.");
-      return;
-    }
-
-    const newSupply: Supply = {
-      id: `SUP-${nextSupplyNumber}`,
-      name,
-      category,
-      unit,
-      quantity,
-      reorderLevel,
-    };
-    setSupplies((current) => [newSupply, ...current]);
-    setNextSupplyNumber((current) => current + 1);
-    setMessage(`${name} was added to biomedical stock.`);
-    setShowSupplyForm(false);
-    form.reset();
+    const form=event.currentTarget; const formData=new FormData(form);
+    const name=String(formData.get("name")??"").trim(); const category=String(formData.get("category")??"").trim();
+    const unit=String(formData.get("unit")??"").trim(); const quantity=Number(formData.get("quantity")); const reorderLevel=Number(formData.get("reorderLevel"));
+    if(!name||!category||!unit||!Number.isFinite(quantity)||quantity<0||!Number.isFinite(reorderLevel)||reorderLevel<0){setMessage("Enter a supply name, unit, and valid stock levels.");return;}
+    if(supplies.some((supply)=>supply.name.toLowerCase()===name.toLowerCase())){setMessage("A supply with this name already exists.");return;}
+    try { await createSupply({name,category,unit,quantity,reorderLevel}); const data=await loadFacilityWorkspace(); setSupplies(data.supplies); setMessage(`${name} was added to biomedical stock.`); setShowSupplyForm(false); form.reset(); }
+    catch(error){setMessage(error instanceof Error?error.message:"Unable to save supply.");}
   }
 
-  function restockSupply(event: FormEvent<HTMLFormElement>) {
+  async function restockSupply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const formData = new FormData(form);
-    const supplyId = String(formData.get("supplyId") ?? "");
-    const quantity = Number(formData.get("quantity"));
-    const supply = supplies.find((item) => item.id === supplyId);
-
-    if (!supply || !Number.isInteger(quantity) || quantity <= 0) {
-      setMessage("Choose a supply and enter a restock quantity greater than zero.");
-      return;
-    }
-
-    setSupplies((current) =>
-      current.map((item) =>
-        item.id === supplyId ? { ...item, quantity: item.quantity + quantity } : item,
-      ),
-    );
-    setMessage(`${supply.name} stock increased by ${quantity} ${supply.unit}.`);
-    form.reset();
+    const form=event.currentTarget; const formData=new FormData(form);
+    const supplyId=String(formData.get("supplyId")??""); const quantity=Number(formData.get("quantity"));
+    const supply=supplies.find((item)=>item.id===supplyId);
+    if(!supply||!Number.isFinite(quantity)||quantity<=0){setMessage("Choose a supply and enter a restock quantity greater than zero.");return;}
+    try { await restockInventory(supplyId,quantity); const data=await loadFacilityWorkspace(); setSupplies(data.supplies); setMessage(`${supply.name} stock increased by ${quantity} ${supply.unit}.`); form.reset(); }
+    catch(error){setMessage(error instanceof Error?error.message:"Unable to restock supply.");}
   }
 
-  function updateSupplyRequest(requestId: string, status: "Approved" | "Declined") {
-    const request = supplyRequests.find((item) => item.id === requestId);
-    if (!request || request.status !== "Pending") {
-      setMessage("This supply request is no longer pending.");
-      return;
-    }
-
-    const supply = supplies.find((item) => item.id === request.supplyId);
-    if (!supply) {
-      setMessage("The requested supply is not in the stock register.");
-      return;
-    }
-    if (status === "Approved" && supply.quantity < request.quantity) {
-      setMessage(
-        `Cannot approve ${request.id}: only ${supply.quantity} ${supply.unit} are in stock.`,
-      );
-      return;
-    }
-
-    if (status === "Approved") {
-      setSupplies((current) =>
-        current.map((item) =>
-          item.id === supply.id
-            ? { ...item, quantity: item.quantity - request.quantity }
-            : item,
-        ),
-      );
-    }
-    setSupplyRequests((current) =>
-      current.map((item) =>
-        item.id === requestId ? { ...item, status } : item,
-      ),
-    );
-    setMessage(
-      status === "Approved"
-        ? `${request.quantity} ${supply.unit} of ${supply.name} approved for ${request.employeeName}.`
-        : `${request.id} was declined.`,
-    );
+  async function updateSupplyRequest(requestId: string, status: "Approved" | "Declined") {
+    const request=supplyRequests.find((item)=>item.id===requestId);
+    if(!request||request.status!=="Pending"){setMessage("This supply request is no longer pending.");return;}
+    try {
+      await decideSupplyRequest(requestId,status);
+      const data=await loadFacilityWorkspace(); setSupplies(data.supplies); setSupplyRequests(data.supplyRequests);
+      setMessage(status==="Approved"?"Supply request approved and stock issued.":"Supply request declined.");
+    } catch(error){setMessage(error instanceof Error?error.message:"Unable to review supply request.");}
   }
 
   return (
-    <div className={styles.facilitiesPage}>
+    <div className={styles.facilitiesPage} aria-busy={isLoading}>
       <header className={styles.pageHeader}>
         <div>
           <span className={styles.eyebrow}>FACILITIES & BIOMEDICAL</span>
@@ -299,6 +202,7 @@ export default function FacilityManagement() {
         </div>
       </aside>
 
+      {isLoading && <p className={styles.actionMessage} role="status">Loading facility records from Supabase…</p>}
       <div
         className={styles.sectionTabs}
         role="tablist"
@@ -442,7 +346,7 @@ export default function FacilityManagement() {
                     <tr key={item.id}>
                       <th scope="row">
                         <strong>{item.name}</strong>
-                        <span>{item.id}</span>
+                        <span>{item.equipmentNumber}</span>
                       </th>
                       <td>{item.category}<span>{item.serialNumber}</span></td>
                       <td>{item.department}<span>{item.location}</span></td>
@@ -583,7 +487,7 @@ export default function FacilityManagement() {
                       <tr key={supply.id}>
                         <th scope="row">
                           <strong>{supply.name}</strong>
-                          <span>{supply.id}</span>
+                          <span>{supply.itemCode}</span>
                         </th>
                         <td>{supply.category}</td>
                         <td>{supply.quantity} {supply.unit}</td>
@@ -631,7 +535,7 @@ export default function FacilityManagement() {
                     <div className={styles.requestHeading}>
                       <div>
                         <strong id={`supply-request-${request.id}`}>
-                          {request.id} · {getSupplyName(supplies, request.supplyId)}
+                          {request.requestNumber} · {getSupplyName(supplies, request.supplyId)}
                         </strong>
                         <span>{request.employeeName} · {request.department}</span>
                       </div>
@@ -683,10 +587,7 @@ export default function FacilityManagement() {
                 <p className={styles.emptyState}>No supply requests to review.</p>
               )}
             </div>
-            <p className={styles.previewNote}>
-              Staff-app requests are sample data in this preview. Connect the staff app and
-              shared backend to receive real supply requests.
-            </p>
+            <p className={styles.previewNote}>Equipment, stock, restock history and supply-request decisions are saved in Supabase. Staff self-service request submission is not yet connected.</p>
           </>
         )}
       </section>

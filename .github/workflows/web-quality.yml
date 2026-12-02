@@ -5,6 +5,7 @@ on:
     branches:
       - phase-1b-reception-integration
       - remove-demo-data
+      - supabase-operations-integration
   pull_request:
     branches:
       - main
