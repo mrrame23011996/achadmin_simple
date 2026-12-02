@@ -73,6 +73,16 @@ vi.mock("@/lib/supabase/browser", () => ({
   createClient: () => ({ auth: { signOut } }),
 }));
 
+
+const billingMocks = vi.hoisted(() => ({
+  loadAdmissionBilling: vi.fn(async () => ({ bills: [], payments: [] })),
+  createAdmissionBill: vi.fn(async () => ({ bill_number: "BILL-2026-000001" })),
+  recordAdmissionPayment: vi.fn(async () => ({ receipt_number: "RCPT-2026-000001" })),
+  updateAdmissionPatient: vi.fn(async () => undefined),
+}));
+
+vi.mock("@/lib/hospital/billing", () => billingMocks);
+
 vi.mock("@/lib/hospital/reception", () => ({
   loadReceptionRecords: receptionMocks.loadReceptionRecords,
   registerOpdPatient: receptionMocks.registerOpdPatient,
@@ -92,6 +102,10 @@ afterEach(() => {
   receptionMocks.registerDirectIpdPatient.mockClear();
   receptionMocks.admitExistingOpdPatient.mockClear();
   receptionMocks.dischargeAdmission.mockClear();
+  billingMocks.loadAdmissionBilling.mockClear();
+  billingMocks.createAdmissionBill.mockClear();
+  billingMocks.recordAdmissionPayment.mockClear();
+  billingMocks.updateAdmissionPatient.mockClear();
   vi.restoreAllMocks();
 });
 
@@ -701,7 +715,7 @@ describe("hospital overview", () => {
     });
     expect(within(currentAdmissions).getByText(/IPD-2036/)).toBeDefined();
 
-    fireEvent.click(within(currentAdmissions).getAllByRole("button", { name: "Discharge" })[0]);
+    fireEvent.click(within(currentAdmissions).getByRole("button", { name: "Discharge Demo New Patient" }));
     expect(
       within(currentAdmissions).queryByText(/IPD-2036/),
     ).toBeNull();
@@ -746,7 +760,7 @@ describe("hospital overview", () => {
       name: "Current admissions",
     });
     expect(
-      within(currentAdmissions).getByText("IPD-2036 · Emergency · 35 · Female"),
+      within(currentAdmissions).getByText("IPD-2036"),
     ).toBeDefined();
     expect(screen.queryByText("OPD-1044")).toBeNull();
   });
@@ -787,7 +801,12 @@ describe("hospital overview", () => {
     expect(screen.getByText("Paid")).toBeDefined();
   });
 
-  it("registers, searches, and bills an IPD patient", () => {
+  it("shows the requested admissions columns and saves bills and advances", async () => {
+    vi.spyOn(window, "prompt")
+      .mockReturnValueOnce("Room charge")
+      .mockReturnValueOnce("850")
+      .mockReturnValueOnce("400")
+      .mockReturnValueOnce("cash");
     render(<OverviewDashboard />);
     fireEvent.click(screen.getByRole("button", { name: "Reception" }));
     fireEvent.click(screen.getByRole("button", { name: "IPD Inpatient" }));
@@ -795,57 +814,35 @@ describe("hospital overview", () => {
     fillIpdPatientForm("New Inpatient");
     fireEvent.click(screen.getByRole("button", { name: "Register IPD patient" }));
 
-    const currentAdmissions = screen.getByRole("region", {
-      name: "Current admissions",
-    });
-    expect(
-      within(currentAdmissions).getByText("IPD-2036 · Direct · 35 · Female"),
-    ).toBeDefined();
-    expect(
-      within(currentAdmissions).getByText("Medical · Bed 12"),
-    ).toBeDefined();
-    expect(
-      within(currentAdmissions).getByText(
-        "Ref. Doctor: Dr. Example · Attender: Attender Example · Spouse · 555-0199 · 12 Sample Road",
-      ),
-    ).toBeDefined();
-    expect(screen.queryByRole("heading", { name: "Search IPD patients" })).toBeNull();
-    fireEvent.change(
-      screen.getByRole("textbox", { name: "Search current admissions" }),
-      { target: { value: "New Inpatient" } },
-    );
-    expect(within(currentAdmissions).getByText("Mr New Inpatient")).toBeDefined();
+    const admissionsTable = await screen.findByRole("table");
+    expect(within(admissionsTable).getByText("Reg No./IP No.")).toBeDefined();
+    expect(within(admissionsTable).getByText("Patient info")).toBeDefined();
+    expect(within(admissionsTable).getByText("Ward/Bed")).toBeDefined();
+    expect(within(admissionsTable).getByText("DOA")).toBeDefined();
+    expect(within(admissionsTable).getByText("Mobile no.")).toBeDefined();
+    expect(within(admissionsTable).getByText("Bills")).toBeDefined();
+    expect(within(admissionsTable).getByText("Actions")).toBeDefined();
 
-    fireEvent.change(screen.getByLabelText("Patient"), {
-      target: { value: "IPD-2036" },
-    });
-    fireEvent.change(screen.getByLabelText("Service or charge"), {
-      target: { value: "Room charge" },
-    });
-    fireEvent.change(screen.getByLabelText("Amount (local currency)"), {
-      target: { value: "850" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Create IPD bill" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create bill for Mr New Inpatient" }));
+    await waitFor(() => expect(billingMocks.createAdmissionBill).toHaveBeenCalledWith(
+      expect.objectContaining({
+        patientId: "patient-2",
+        admissionId: "admission-1",
+        serviceName: "Room charge",
+        unitPrice: 850,
+      }),
+    ));
 
-    expect(screen.getByText("BILL-0001 · IPD-2036 · Room charge")).toBeDefined();
-    expect(screen.getByText("850.00")).toBeDefined();
-    fireEvent.click(screen.getByRole("button", { name: "Mark paid" }));
-    expect(screen.getByText("Paid")).toBeDefined();
-
-    fireEvent.change(screen.getByLabelText("Advance patient"), {
-      target: { value: "IPD-2036" },
-    });
-    fireEvent.change(screen.getByLabelText(/Advance amount collected/), {
-      target: { value: "400" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Record IPD advance" }));
-
-    const advanceSection = screen.getByRole("region", {
-      name: "Collect patient advance",
-    });
-    expect(
-      within(advanceSection).getByText("ADV-0001 · IPD-2036 · Just now"),
-    ).toBeDefined();
-    expect(within(advanceSection).getAllByText("400.00")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Collect advance for Mr New Inpatient" }));
+    await waitFor(() => expect(billingMocks.recordAdmissionPayment).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "advance",
+        patientId: "patient-2",
+        admissionId: "admission-1",
+        amount: 400,
+        method: "cash",
+      }),
+    ));
   });
+
 });
