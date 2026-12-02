@@ -35,40 +35,7 @@ type Metric = {
   icon: IconName;
 };
 
-const metrics: Metric[] = [
-  {
-    label: "Total patients admitted",
-    category: "INPATIENT",
-    value: "42",
-    detail: "patients",
-    note: "Currently admitted in the hospital",
-    icon: "opd",
-  },
-  {
-    label: "OPD visits today",
-    category: "OUTPATIENT",
-    value: "86",
-    detail: "visits",
-    note: "Outpatient visits recorded",
-    icon: "opd",
-  },
-  {
-    label: "Active alerts",
-    category: "PRIORITY ESCALATIONS",
-    value: "03",
-    detail: "escalations",
-    note: "Urgent 1 · High 1 · Medium 1",
-    icon: "alerts",
-  },
-  {
-    label: "Staff approvals",
-    category: "TEAM APPROVALS",
-    value: "05",
-    detail: "pending approvals",
-    note: "Leave approvals · Device approvals",
-    icon: "staff",
-  },
-];
+const metrics: Metric[] = [];
 
 const upcomingNavigation: { icon: IconName; label: string }[] = [
   { icon: "beds", label: "Bed management" },
@@ -358,7 +325,7 @@ export default function OverviewDashboard() {
                   </svg>
                   {today}
                 </span>
-                <span className={styles.previewBadge}>SAMPLE DATA</span>
+                
               </div>
             </div>
             <div className={styles.welcomeArt} aria-hidden="true">
@@ -383,10 +350,7 @@ export default function OverviewDashboard() {
               <h2>Today at a glance</h2>
               <p>Four key areas to help you stay one step ahead.</p>
             </div>
-            <span className={styles.sampleLabel}>
-              <span />
-              DEMO PREVIEW
-            </span>
+            
           </div>
 
           <section className={styles.metricsGrid} aria-label="Hospital overview metrics">
@@ -417,14 +381,7 @@ export default function OverviewDashboard() {
             ))}
           </section>
 
-          <div className={styles.previewNotice} role="note">
-            <span className={styles.noticeIcon} aria-hidden="true">i</span>
-            <p>
-              <strong>Preview only</strong>
-              These numbers are sample data for the overview design. They are
-              not live hospital records.
-            </p>
-          </div>
+          <div className={styles.previewNotice} role="note"><span className={styles.noticeIcon} aria-hidden="true">i</span><p><strong>No live overview metrics yet</strong>Overview figures will appear here when the relevant hospital modules are connected to live records.</p></div>
         </div>
         <div hidden={activeTab !== "reception"}>
           <ReceptionDesk />

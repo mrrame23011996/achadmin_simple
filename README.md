@@ -1,6 +1,6 @@
 # ACH Admin
 
-Local-first development for the ACH Admin web app. The web app is in [`web/`](./web); it uses Next.js, React, and TypeScript. Its pages and server-side Next.js code run locally during development. Supabase Auth can be configured for owner access; hospital records remain sample data and are not connected to a database.
+The ACH Admin web app is in [`web/`](./web); it uses Next.js, React, TypeScript, and Supabase. Reception, OPD registration, IPD admission, discharge, billing, and payment workflows use Supabase records. Other modules (employees, escalations, and facilities) are not yet connected to persistent storage; their screens start empty and must not be used as operational records until backend integration is completed.
 
 ## Requirements
 
@@ -24,7 +24,7 @@ Open [http://localhost:3000](http://localhost:3000). In VS Code or Codespaces, f
 3. In Supabase Authentication settings, disable public sign-ups so only invited users can access this owner portal. In URL configuration, set the local site URL to `http://localhost:3000` and allow `http://localhost:3000/auth/callback`. Configure invitation email links to return to `/auth/callback?type=invite&next=%2Fauth%2Fupdate-password`.
 4. Invite the initial owner from Supabase Authentication → Users. The account invite panel is informational; public sign-up is intentionally disabled. Invite only trusted administrators because invited accounts can access the owner overview. Invitees finish setting a password from the email link, then sign in. Password reset is also handled through Supabase email.
 
-The overview route uses the Supabase session cookie and redirects signed-out visitors to the sign-in page. The overview logout button ends the session. Authentication is connected, but patient, employee, facility, and escalation data are still previews; do not enter real hospital or patient information until persistence, authorization, and database row-level security policies are implemented.
+The overview route uses the Supabase session cookie and redirects signed-out visitors to the sign-in page. The overview logout button ends the session. Authentication is connected. Reception and billing workflows use Supabase; the employee, facility, and escalation modules still need backend persistence and a review of their authorization and row-level security before operational use.
 
 The first hospital overview prototype is available at `/overview`. It includes a time-based greeting and sample values for admitted patients, OPD visits, priority escalations, and staff approvals. These values are illustrative only and are not live hospital data.
 

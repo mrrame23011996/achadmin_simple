@@ -66,59 +66,9 @@ type Escalation = {
   assignedStaffId?: string;
 };
 
-const staffDirectory = [
-  { id: "staff-001", name: "Maya Chen", role: "Facilities" },
-  { id: "staff-002", name: "Samir Patel", role: "Biomedical" },
-  { id: "staff-003", name: "Lina Okafor", role: "Nursing" },
-  { id: "staff-004", name: "Ben Carter", role: "Operations" },
-];
+const staffDirectory: { id: string; name: string; role: string }[] = [];
 
-const initialEscalations: Escalation[] = [
-  {
-    id: "ESC-1042",
-    origin: "Staff report",
-    title: "Oxygen outlet pressure fluctuating",
-    description:
-      "Pressure at two outlets in the east wing is inconsistent. Please inspect before the next shift.",
-    department: "Biomedical",
-    location: "East Wing · Ward 3",
-    reportedBy: "Aisha Rahman · Nurse",
-    reportedAt: "Today, 9:12 AM",
-    dueAt: "Due yesterday",
-    seriousness: "Critical",
-    status: "Overdue",
-  },
-  {
-    id: "ESC-1043",
-    origin: "Staff report",
-    title: "Water leak near the pharmacy store",
-    description:
-      "A slow leak has appeared under the wash basin. The floor is marked and needs maintenance.",
-    department: "Pharmacy",
-    location: "Ground Floor",
-    reportedBy: "Daniel Kim · Pharmacist",
-    reportedAt: "Today, 9:46 AM",
-    dueAt: "Due today",
-    seriousness: "High",
-    status: "Due",
-    assignedStaffId: "staff-001",
-  },
-  {
-    id: "ESC-1041",
-    origin: "Staff report",
-    title: "Staff room air conditioning repaired",
-    description:
-      "The unit was serviced and cooling has returned to normal.",
-    department: "Facilities",
-    location: "Staff Room",
-    reportedBy: "Noah Wilson · Administrator",
-    reportedAt: "Yesterday, 2:20 PM",
-    dueAt: "Completed yesterday",
-    seriousness: "Low",
-    status: "Completed",
-    assignedStaffId: "staff-004",
-  },
-];
+const initialEscalations: Escalation[] = [];
 
 const statusClassNames: Record<ResolutionStatus, string> = {
   Due: styles.dueStatus,

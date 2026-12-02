@@ -39,86 +39,11 @@ type SupplyRequest = {
 
 type FacilitySection = "equipment" | "stock" | "requests";
 
-const initialEquipment: Equipment[] = [
-  {
-    id: "EQ-1001",
-    name: "Patient monitor",
-    category: "Monitoring",
-    serialNumber: "PM-884201",
-    department: "Emergency",
-    location: "Resuscitation Bay 1",
-    nextServiceDate: "2026-12-15",
-    status: "Operational",
-  },
-  {
-    id: "EQ-1002",
-    name: "Oxygen concentrator",
-    category: "Respiratory",
-    serialNumber: "OC-310872",
-    department: "Biomedical",
-    location: "Ward A",
-    nextServiceDate: "2026-12-03",
-    status: "Maintenance",
-  },
-  {
-    id: "EQ-1003",
-    name: "Infusion pump",
-    category: "Infusion",
-    serialNumber: "IP-772016",
-    department: "ICU",
-    location: "ICU Bay 3",
-    nextServiceDate: "2027-01-10",
-    status: "Operational",
-  },
-];
+const initialEquipment: Equipment[] = [];
 
-const initialSupplies: Supply[] = [
-  {
-    id: "SUP-201",
-    name: "Oxygen sensor filters",
-    category: "Biomedical",
-    quantity: 4,
-    unit: "filters",
-    reorderLevel: 5,
-  },
-  {
-    id: "SUP-202",
-    name: "ECG electrode packs",
-    category: "Biomedical",
-    quantity: 36,
-    unit: "packs",
-    reorderLevel: 12,
-  },
-  {
-    id: "SUP-203",
-    name: "Suction canister lids",
-    category: "Biomedical",
-    quantity: 3,
-    unit: "pieces",
-    reorderLevel: 4,
-  },
-];
+const initialSupplies: Supply[] = [];
 
-const initialSupplyRequests: SupplyRequest[] = [
-  {
-    id: "REQ-501",
-    employeeName: "Samir Patel",
-    department: "Biomedical",
-    supplyId: "SUP-201",
-    quantity: 1,
-    reason: "Replace a damaged sensor filter.",
-    status: "Pending",
-  },
-  {
-    id: "REQ-502",
-    employeeName: "Lina Okafor",
-    department: "Nursing",
-    supplyId: "SUP-202",
-    quantity: 2,
-    reason: "Needed for scheduled bedside monitoring.",
-    status: "Pending",
-  },
-];
+const initialSupplyRequests: SupplyRequest[] = [];
 
 const sections: { id: FacilitySection; label: string }[] = [
   { id: "equipment", label: "Equipment Register" },

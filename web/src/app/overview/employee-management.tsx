@@ -88,98 +88,13 @@ const reportTypes: { id: ReportType; label: string }[] = [
   { id: "absent-employees", label: "Absent Report (Date)" },
 ];
 
-const initialEmployees: Employee[] = [
-  {
-    id: "EMP-1001",
-    name: "Maya Chen",
-    role: "Facilities Coordinator",
-    department: "Facilities",
-    shiftId: null,
-    email: "maya.chen@example.test",
-    phone: "555-0101",
-    monthlySalary: 4200,
-    active: true,
-  },
-  {
-    id: "EMP-1002",
-    name: "Samir Patel",
-    role: "Biomedical Technician",
-    department: "Biomedical",
-    shiftId: null,
-    email: "samir.patel@example.test",
-    phone: "555-0102",
-    monthlySalary: 5000,
-    active: true,
-  },
-  {
-    id: "EMP-1003",
-    name: "Lina Okafor",
-    role: "Registered Nurse",
-    department: "Nursing",
-    shiftId: null,
-    email: "lina.okafor@example.test",
-    phone: "555-0103",
-    monthlySalary: 4800,
-    active: true,
-  },
-  {
-    id: "EMP-1004",
-    name: "Ben Carter",
-    role: "Operations Officer",
-    department: "Operations",
-    shiftId: null,
-    email: "ben.carter@example.test",
-    phone: "555-0104",
-    monthlySalary: 4100,
-    active: false,
-  },
-];
+const initialEmployees: Employee[] = [];
 
 const initialShifts: Shift[] = [];
 
-const initialAttendance: AttendanceRecord[] = [
-  { employeeId: "EMP-1001", date: "2026-11-28", status: "Present" },
-  { employeeId: "EMP-1002", date: "2026-11-28", status: "Present" },
-  { employeeId: "EMP-1003", date: "2026-11-28", status: "On leave" },
-];
+const initialLeaveRequests: LeaveRequest[] = [];
 
-const initialLeaveRequests: LeaveRequest[] = [
-  {
-    id: "LEAVE-301",
-    employeeId: "EMP-1003",
-    leaveType: "Annual leave",
-    startDate: "2026-11-30",
-    endDate: "2026-12-02",
-    reason: "Family commitment.",
-    status: "Pending",
-  },
-  {
-    id: "LEAVE-302",
-    employeeId: "EMP-1002",
-    leaveType: "Sick leave",
-    startDate: "2026-11-29",
-    endDate: "2026-11-29",
-    reason: "Medical appointment.",
-    status: "Pending",
-  },
-];
-
-const initialStaffAccessAccounts: StaffAccessAccount[] = [
-  {
-    employeeId: "EMP-1001",
-    username: "maya.chen",
-    status: "Approved",
-    passwordConfigured: true,
-    passwordResetCount: 0,
-  },
-  {
-    employeeId: "EMP-1002",
-    username: "samir.patel",
-    status: "Approval requested",
-    passwordConfigured: true,
-    passwordResetCount: 0,
-  },
-];
+const initialStaffAccessAccounts: StaffAccessAccount[] = [];
 
 const sections: { id: EmployeeSection; label: string }[] = [
   { id: "directory", label: "Employee Directory" },
@@ -237,7 +152,7 @@ export default function EmployeeManagement() {
   const [activeSection, setActiveSection] = useState<EmployeeSection>("directory");
   const [employees, setEmployees] = useState(initialEmployees);
   const [shifts, setShifts] = useState(initialShifts);
-  const [attendance, setAttendance] = useState(initialAttendance);
+  const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [leaveRequests, setLeaveRequests] = useState(initialLeaveRequests);
   const [staffAccessAccounts, setStaffAccessAccounts] = useState(
     initialStaffAccessAccounts,
