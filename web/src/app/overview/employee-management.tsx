@@ -150,6 +150,14 @@ function getShiftName(shifts: Shift[], shiftId: string | null) {
   return shifts.find((shift) => shift.id === shiftId)?.name ?? "Unassigned";
 }
 
+function getTodayDateValue() {
+  return new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+function getCurrentMonthValue() {
+  return getTodayDateValue().slice(0, 7);
+}
+
 export default function EmployeeManagement() {
   const [activeSection, setActiveSection] = useState<EmployeeSection>("directory");
   const [employees, setEmployees] = useState(initialEmployees);
@@ -164,8 +172,8 @@ export default function EmployeeManagement() {
   const [showStaffAccessForm, setShowStaffAccessForm] = useState(false);
   const [resetPasswordFor, setResetPasswordFor] = useState<string | null>(null);
   const [editingEmployeeId, setEditingEmployeeId] = useState<string | null>(null);
-  const [attendanceDate, setAttendanceDate] = useState("2026-11-28");
-  const [attendanceMonth, setAttendanceMonth] = useState("2026-11");
+  const [attendanceDate, setAttendanceDate] = useState(getTodayDateValue());
+  const [attendanceMonth, setAttendanceMonth] = useState(getCurrentMonthValue());
   const [attendanceView, setAttendanceView] = useState<"daily" | "monthly">("daily");
   const [payrollMonth, setPayrollMonth] = useState("2026-11");
   const [reportType, setReportType] = useState<ReportType>("employee-directory");
