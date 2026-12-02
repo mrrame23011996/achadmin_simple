@@ -259,7 +259,6 @@ export default function AdmissionsBillingTable({ admissions, onRefresh, onDischa
                       <small>{money(totalBilled)} billed</small>
                       <small>{money(totalPaid)} received</small>
                       <small>{balance >= 0 ? `${money(balance)} balance` : `${money(Math.abs(balance))} credit`}</small>
-                      <button className={styles.textButton} type="button" onClick={() => setDialog({ type: "bill", admission })}>+ Add bill</button>
                       {patientBills.map((bill) => (
                         <div className={styles.admissionBillItem} key={bill.id}>
                           <span>{bill.bill_number} · {money(bill.total_amount)}</span>
