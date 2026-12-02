@@ -191,7 +191,7 @@ export default function EmployeeManagement() {
     if (!query) return employees;
     return employees.filter((employee) => {
       const shiftName = getShiftName(shifts, employee.shiftId);
-      return `${employee.id} ${employee.name} ${employee.role} ${employee.department} ${shiftName} ${employee.email}`
+      return `${employee.employeeNumber} ${employee.name} ${employee.role} ${employee.department} ${shiftName} ${employee.email}`
         .toLowerCase()
         .includes(query);
     });
