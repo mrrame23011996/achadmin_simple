@@ -25,6 +25,7 @@ type Admission = PatientDetails & {
   id: string;
   admissionId: string;
   patientId: string;
+  patientNumber?: string;
   opdId?: string;
   prefix?: string;
   source: "OPD" | "Direct" | "Emergency";
