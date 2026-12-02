@@ -42,15 +42,6 @@ function getDueStatus(
   return dueDate < today ? "Overdue" : "Due";
 }
 
-function formatDueDate(dateValue: string) {
-  const [year, month, day] = dateValue.split("-").map(Number);
-  return new Intl.DateTimeFormat("en", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(new Date(year, month - 1, day));
-}
-
 type Escalation = {
   id: string;
   origin: WorkOrigin;
@@ -170,7 +161,7 @@ export default function EscalationInbox() {
     try {
       await toggleEscalationCompletion({id:escalation.id,status:escalation.status,statusBeforeCompletion:escalation.statusBeforeCompletion});
       const nextStatus=escalation.status==="Completed"?(escalation.statusBeforeCompletion??"Due"):"Completed";
-      setEscalations((current)=>current.map((item)=>item.id===escalation.id?{...item,status:nextStatus,statusBeforeCompletion:nextStatus==="Completed"?escalation.status:undefined}:item));
+      setEscalations((current)=>current.map((item)=>item.id===escalation.id?{...item,status:nextStatus,statusBeforeCompletion:nextStatus==="Completed"?(escalation.status as Exclude<ResolutionStatus,"Completed">):undefined}:item));
       setMessage(`${escalation.id} marked ${nextStatus.toLowerCase()}.`);
     } catch(error){setMessage(error instanceof Error?error.message:"Unable to update escalation status.");}
   }
