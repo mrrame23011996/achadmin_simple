@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   createAdmissionBill,
   loadAdmissionBilling,
@@ -52,10 +52,12 @@ export default function AdmissionsBillingTable({ admissions, onRefresh, onDischa
   const [message, setMessage] = useState("");
   const [dialog, setDialog] = useState<ActiveDialog>(null);
 
-  async function refreshBilling() {
+  const admissionIds = useMemo(() => admissions.map((item) => item.admissionId), [admissions]);
+
+  const refreshBilling = useCallback(async () => {
     setLoading(true);
     try {
-      const result = await loadAdmissionBilling(admissions.map((item) => item.admissionId));
+      const result = await loadAdmissionBilling(admissionIds);
       setBills(result.bills.map((bill) => ({
         ...bill,
         subtotal: Number(bill.subtotal),
@@ -75,13 +77,11 @@ export default function AdmissionsBillingTable({ admissions, onRefresh, onDischa
     } finally {
       setLoading(false);
     }
-  }
+  }, [admissionIds]);
 
   useEffect(() => {
     void refreshBilling();
-    // Refresh when the active admissions list changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [admissions.map((item) => item.admissionId).join("|")]);
+  }, [refreshBilling]);
 
   const billCountByAdmission = useMemo(() => {
     const map = new Map<string, BillingBill[]>();
@@ -215,8 +215,9 @@ export default function AdmissionsBillingTable({ admissions, onRefresh, onDischa
             {admissions.map((admission) => {
               const patientBills = billCountByAdmission.get(admission.admissionId) ?? [];
               const totalBilled = patientBills.reduce((sum, bill) => sum + bill.total_amount, 0);
-              const totalPaid = payments.filter((payment) => payment.admission_id === admission.admissionId)
-                .reduce((sum, payment) => sum + payment.amount, 0);
+              const admissionPayments = payments.filter((payment) => payment.admission_id === admission.admissionId);
+              const totalPaid = admissionPayments.reduce((sum, payment) => sum + payment.amount, 0);
+              const balance = totalBilled - totalPaid;
               return (
                 <tr key={admission.admissionId}>
                   <td><strong>{admission.id}</strong></td>
@@ -231,7 +232,7 @@ export default function AdmissionsBillingTable({ admissions, onRefresh, onDischa
                     <div className={styles.admissionBillCell}>
                       <strong>{patientBills.length} bill{patientBills.length === 1 ? "" : "s"}</strong>
                       <small>{money(totalBilled)} billed</small>
-                      <small>{money(totalPaid)} received</small>
+                      <small>{money(totalPaid)} received</small>\n                      <small>{balance >= 0 ? `${money(balance)} balance` : `${money(Math.abs(balance))} credit`}</small>
                       <button className={styles.textButton} type="button" onClick={() => setDialog({ type: "bill", admission })}>+ Add bill</button>
                       {patientBills.map((bill) => (
                         <div className={styles.admissionBillItem} key={bill.id}>
