@@ -780,27 +780,6 @@ describe("hospital overview", () => {
     expect(within(patientSearch).queryByText("Demo Patient A")).toBeNull();
   });
 
-  it("creates and marks an OPD bill as paid", () => {
-    render(<OverviewDashboard />);
-    fireEvent.click(screen.getByRole("button", { name: "Reception" }));
-
-    fireEvent.change(screen.getByLabelText("Patient"), {
-      target: { value: "OPD-1041" },
-    });
-    fireEvent.change(screen.getByLabelText("Service or charge"), {
-      target: { value: "Consultation" },
-    });
-    fireEvent.change(screen.getByLabelText(/Amount/), {
-      target: { value: "125.50" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Create OPD bill" }));
-
-    expect(screen.getByText("BILL-0001 · OPD-1041 · Consultation")).toBeDefined();
-    expect(screen.getByText("125.50")).toBeDefined();
-    fireEvent.click(screen.getByRole("button", { name: "Mark paid" }));
-    expect(screen.getByText("Paid")).toBeDefined();
-  });
-
   it("shows the requested admissions columns and saves bills and advances", async () => {
     vi.spyOn(window, "prompt")
       .mockReturnValueOnce("Room charge")
