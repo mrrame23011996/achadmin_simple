@@ -16,6 +16,7 @@ type AdmissionRow = {
   admissionId: string;
   patientId: string;
   patientNumber?: string;
+  patientNumber?: string;
   name: string;
   age: number;
   gender: string;
@@ -242,6 +243,7 @@ export default function AdmissionsBillingTable({ admissions, onRefresh, onDischa
                           <button className={styles.textButton} type="button" onClick={() => setDialog({ type: "payment", admission, bill })}>Receive payment</button>
                         </div>
                       ))}
+                      <button className={styles.textButton} type="button" onClick={() => setDialog({ type: "bill", admission })}>+ Add bill</button>
                     </div>
                   </td>
                   <td>
@@ -253,6 +255,7 @@ export default function AdmissionsBillingTable({ admissions, onRefresh, onDischa
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
                       </button>
                       <button className={styles.textButton} type="button" onClick={() => onDischarge(admission)}>Discharge</button>
+
                     </div>
                   </td>
                 </tr>
