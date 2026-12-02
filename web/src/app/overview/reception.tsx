@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { loadReceptionRecords, registerOpdPatient as saveOpdPatient, registerDirectIpdPatient as saveDirectIpdPatient, admitExistingOpdPatient as saveOpdAdmission, dischargeAdmission as saveDischargeAdmission } from "@/lib/hospital/reception";
+import AdmissionsBillingTable from "./admissions-billing-table";
 import styles from "./reception.module.css";
 
 type PatientDetails = {
@@ -1000,58 +1001,11 @@ export default function ReceptionDesk() {
                     value={admissionsSearch}
                   />
                 </label>
-                <div className={styles.recordList}>
-                  {currentAdmissionResults.length ? (
-                    currentAdmissionResults.map((admission) => (
-                      <article className={styles.recordRow} key={admission.id}>
-                        <span className={styles.patientAvatar}>
-                          {admission.name.slice(0, 1)}
-                        </span>
-                        <span className={styles.recordIdentity}>
-                          <strong>{admission.name}</strong>
-                          <small>
-                            {admission.id} · {admission.source}
-                            {admission.opdId ? ` · ${admission.opdId}` : ""}
-                            {` · ${admission.age} · ${admission.gender}`}
-                          </small>
-                          {(admission.ward || admission.bedNo) && (
-                            <small>
-                              {admission.ward ?? ""}
-                              {admission.bedNo ? ` · Bed ${admission.bedNo}` : ""}
-                            </small>
-                          )}
-                          {(admission.referringDoctor || admission.attenderName) && (
-                            <small>
-                              {admission.referringDoctor
-                                ? `Ref. Doctor: ${admission.referringDoctor}`
-                                : ""}
-                              {admission.referringDoctor && admission.attenderName
-                                ? " · "
-                                : ""}
-                              {admission.attenderName
-                                ? `Attender: ${admission.attenderName}${admission.attenderRelation ? ` · ${admission.attenderRelation}` : ""}${admission.attenderMobile ? ` · ${admission.attenderMobile}` : ""}${admission.attenderAddress ? ` · ${admission.attenderAddress}` : ""}`
-                                : ""}
-                            </small>
-                          )}
-                        </span>
-                        <span className={styles.recordDate}>{admission.admittedAt}</span>
-                        <button
-                          className={styles.textButton}
-                          onClick={() => dischargePatient(admission)}
-                          type="button"
-                        >
-                          Discharge
-                        </button>
-                      </article>
-                    ))
-                  ) : (
-                    <p className={styles.emptyState}>
-                      {admissions.length
-                        ? "No current admissions match this search."
-                        : "No current admissions."}
-                    </p>
-                  )}
-                </div>
+                <AdmissionsBillingTable
+                  admissions={currentAdmissionResults}
+                  onRefresh={refreshRecords}
+                  onDischarge={dischargePatient}
+                />
               </section>
 
               <section className={styles.panel} aria-labelledby="discharge-history-title">
@@ -1127,7 +1081,7 @@ export default function ReceptionDesk() {
       )}
 
       <p className={styles.previewNote}>
-        Patient registration, OPD visits, IPD admissions and discharge history are saved in Supabase. Billing and advance panels are still preview-only and will be connected in the billing phase.
+        Patient registration, admissions, bills, payments, advance deposits and discharge history are connected to Supabase.
       </p>
     </div>
   );
