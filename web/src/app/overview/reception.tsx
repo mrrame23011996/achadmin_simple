@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { loadReceptionRecords, registerOpdPatient as saveOpdPatient, registerDirectIpdPatient as saveDirectIpdPatient, admitExistingOpdPatient as saveOpdAdmission, dischargeAdmission as saveDischargeAdmission } from "@/lib/hospital/reception";
+import AdmissionsBillingTable from "./admissions-billing-table";
 import styles from "./reception.module.css";
 
 type PatientDetails = {
@@ -13,10 +15,17 @@ type PatientDetails = {
 
 type OpdPatient = PatientDetails & {
   id: string;
+  patientId: string;
+  visitId: string;
+  patientNumber: string;
+  visitAt: string;
 };
 
 type Admission = PatientDetails & {
   id: string;
+  admissionId: string;
+  patientId: string;
+  patientNumber?: string;
   opdId?: string;
   prefix?: string;
   source: "OPD" | "Direct" | "Emergency";
@@ -33,99 +42,11 @@ type Admission = PatientDetails & {
 };
 
 type Discharge = Admission & {
-  dischargedAt: string;
+  dischargedAt?: string;
 };
 
 type Department = "OPD" | "IPD";
 
-type Bill = {
-  id: string;
-  department: Department;
-  patientId: string;
-  patientName: string;
-  service: string;
-  amount: number;
-  paid: boolean;
-};
-
-type AdvanceCollection = {
-  id: string;
-  patientId: string;
-  patientName: string;
-  amount: number;
-  collectedAt: string;
-};
-
-type PatientOption = {
-  id: string;
-  name: string;
-};
-
-const initialOpdPatients: OpdPatient[] = [
-  {
-    id: "OPD-1041",
-    name: "Demo Patient A",
-    age: 34,
-    gender: "Female",
-    address: "Demo address 1",
-    phone: "555-0101",
-  },
-  {
-    id: "OPD-1042",
-    name: "Demo Patient B",
-    age: 46,
-    gender: "Male",
-    address: "Demo address 2",
-    phone: "555-0102",
-  },
-  {
-    id: "OPD-1043",
-    name: "Demo Patient C",
-    age: 28,
-    gender: "Other",
-    address: "Demo address 3",
-    phone: "555-0103",
-  },
-];
-
-const initialAdmissions: Admission[] = [
-  {
-    id: "IPD-2034",
-    opdId: "OPD-1038",
-    name: "Demo Patient D",
-    age: 51,
-    gender: "Female",
-    address: "Demo address 4",
-    phone: "555-0104",
-    source: "OPD",
-    admittedAt: "Today, 9:15 AM",
-  },
-  {
-    id: "IPD-2035",
-    name: "Demo Patient E",
-    age: 39,
-    gender: "Male",
-    address: "Demo address 5",
-    phone: "555-0105",
-    source: "Emergency",
-    admittedAt: "Today, 10:40 AM",
-  },
-];
-
-const initialDischarges: Discharge[] = [
-  {
-    id: "IPD-2029",
-    opdId: "OPD-1031",
-    name: "Demo Patient F",
-    age: 63,
-    gender: "Female",
-    address: "Demo address 6",
-    phone: "555-0106",
-    source: "OPD",
-    admittedAt: "Nov 25, 2026",
-    dischargedAt: "Nov 27, 2026",
-  },
-];
 
 function readPatientDetails(form: HTMLFormElement): PatientDetails | null {
   const formData = new FormData(form);
@@ -153,7 +74,7 @@ function readPatientDetails(form: HTMLFormElement): PatientDetails | null {
 
 function readIpdRegistrationDetails(
   form: HTMLFormElement,
-): Omit<Admission, "id" | "source" | "admittedAt"> | null {
+): Omit<Admission, "id" | "admissionId" | "patientId" | "source" | "admittedAt"> | null {
   const formData = new FormData(form);
   const prefix = String(formData.get("prefix") ?? "").trim();
   const fullName = String(formData.get("fullName") ?? "").trim();
@@ -445,238 +366,42 @@ function IpdRegistrationForm({
   );
 }
 
-function BillingPanel({
-  department,
-  patients,
-  bills,
-  advances,
-  onCreateBill,
-  onMarkPaid,
-  onCollectAdvance,
-}: {
-  department: Department;
-  patients: PatientOption[];
-  bills: Bill[];
-  advances: AdvanceCollection[];
-  onCreateBill: (
-    department: Department,
-    patientId: string,
-    service: string,
-    amount: number,
-  ) => string;
-  onMarkPaid: (billId: string) => void;
-  onCollectAdvance: (patientId: string, amount: number) => string;
-}) {
-  const [message, setMessage] = useState("");
-  const totalAdvance = advances.reduce((total, advance) => total + advance.amount, 0);
-
-  function createBill(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const formData = new FormData(form);
-    const patientId = String(formData.get("patientId") ?? "");
-    const service = String(formData.get("service") ?? "").trim();
-    const amountValue = String(formData.get("amount") ?? "").trim();
-    const amount = Number(amountValue);
-
-    if (!patientId || !service || !amountValue || !Number.isFinite(amount) || amount <= 0) {
-      setMessage("Choose a patient and enter a service and amount greater than zero.");
-      return;
-    }
-
-    const billId = onCreateBill(department, patientId, service, amount);
-    setMessage(`${billId} was created and is pending payment.`);
-    form.reset();
-  }
-
-  function collectAdvance(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const formData = new FormData(form);
-    const patientId = String(formData.get("advancePatientId") ?? "");
-    const amountValue = String(formData.get("advanceAmount") ?? "").trim();
-    const amount = Number(amountValue);
-
-    if (!patientId || !amountValue || !Number.isFinite(amount) || amount <= 0) {
-      setMessage("Choose an IPD patient and enter an advance greater than zero.");
-      return;
-    }
-
-    const advanceId = onCollectAdvance(patientId, amount);
-    setMessage(`${advanceId} was recorded as an advance collected.`);
-    form.reset();
-  }
-
-  return (
-    <section className={styles.panel} aria-labelledby={`${department.toLowerCase()}-billing-title`}>
-      <div className={styles.panelHeading}>
-        <div>
-          <span className={styles.sectionLabel}>{department} BILLING</span>
-          <h2 id={`${department.toLowerCase()}-billing-title`}>Create and track bills</h2>
-        </div>
-        <span className={styles.countBadge}>{bills.length} bills</span>
-      </div>
-
-      <form className={styles.billingForm} onSubmit={createBill}>
-        <label className={styles.field}>
-          <span>Patient</span>
-          <select defaultValue="" name="patientId" required>
-            <option disabled value="">
-              Select a {department} patient
-            </option>
-            {patients.map((patient) => (
-              <option key={patient.id} value={patient.id}>
-                {patient.name} · {patient.id}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={styles.field}>
-          <span>Service or charge</span>
-          <input
-            name="service"
-            placeholder={department === "OPD" ? "Consultation" : "Room or treatment charge"}
-            required
-          />
-        </label>
-        <label className={styles.field}>
-          <span>Amount <small>(local currency)</small></span>
-          <input
-            min="0.01"
-            name="amount"
-            placeholder="0.00"
-            required
-            step="0.01"
-            type="number"
-          />
-        </label>
-        <button className={styles.registerButton} disabled={!patients.length} type="submit">
-          Create {department} bill
-        </button>
-      </form>
-
-      {message && (
-        <p className={styles.actionMessage} role="status">
-          {message}
-        </p>
-      )}
-
-      <div className={styles.billList}>
-        {bills.length ? (
-          bills.map((bill) => (
-            <article className={styles.billRow} key={bill.id}>
-              <span className={styles.billIdentity}>
-                <strong>{bill.patientName}</strong>
-                <small>{bill.id} · {bill.patientId} · {bill.service}</small>
-              </span>
-              <span className={styles.billAmount}>{bill.amount.toFixed(2)}</span>
-              {bill.paid ? (
-                <span className={`${styles.billStatus} ${styles.paidStatus}`}>Paid</span>
-              ) : (
-                <button
-                  className={styles.textButton}
-                  onClick={() => onMarkPaid(bill.id)}
-                  type="button"
-                >
-                  Mark paid
-                </button>
-              )}
-            </article>
-          ))
-        ) : (
-          <p className={styles.emptyState}>No {department} bills yet.</p>
-        )}
-      </div>
-
-      {department === "IPD" && (
-        <section className={styles.advanceSection} aria-labelledby="ipd-advance-title">
-          <div className={styles.advanceHeading}>
-            <div>
-              <span className={styles.sectionLabel}>IPD ADVANCES</span>
-              <h3 id="ipd-advance-title">Collect patient advance</h3>
-            </div>
-            <span className={styles.countBadge}>{advances.length} collected</span>
-          </div>
-          <form className={styles.billingForm} onSubmit={collectAdvance}>
-            <label className={styles.field}>
-              <span>Advance patient</span>
-              <select defaultValue="" name="advancePatientId" required>
-                <option disabled value="">
-                  Select an IPD patient
-                </option>
-                {patients.map((patient) => (
-                  <option key={patient.id} value={patient.id}>
-                    {patient.name} · {patient.id}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className={styles.field}>
-              <span>Advance amount collected <small>(local currency)</small></span>
-              <input
-                min="0.01"
-                name="advanceAmount"
-                placeholder="0.00"
-                required
-                step="0.01"
-                type="number"
-              />
-            </label>
-            <button
-              className={styles.registerButton}
-              disabled={!patients.length}
-              type="submit"
-            >
-              Record IPD advance
-            </button>
-          </form>
-
-          <div className={styles.advanceSummary}>
-            <span>Total advance collected</span>
-            <strong>{totalAdvance.toFixed(2)}</strong>
-          </div>
-          <div className={styles.billList}>
-            {advances.length ? (
-              advances.map((advance) => (
-                <article className={styles.billRow} key={advance.id}>
-                  <span className={styles.billIdentity}>
-                    <strong>{advance.patientName}</strong>
-                    <small>
-                      {advance.id} · {advance.patientId} · {advance.collectedAt}
-                    </small>
-                  </span>
-                  <span className={styles.billAmount}>{advance.amount.toFixed(2)}</span>
-                  <span className={`${styles.billStatus} ${styles.paidStatus}`}>
-                    Collected
-                  </span>
-                </article>
-              ))
-            ) : (
-              <p className={styles.emptyState}>No IPD advances collected yet.</p>
-            )}
-          </div>
-        </section>
-      )}
-    </section>
-  );
-}
 
 export default function ReceptionDesk() {
   const [activeDepartment, setActiveDepartment] = useState<Department>("OPD");
-  const [opdPatients, setOpdPatients] = useState(initialOpdPatients);
-  const [admissions, setAdmissions] = useState(initialAdmissions);
-  const [discharges, setDischarges] = useState(initialDischarges);
+  const [opdPatients, setOpdPatients] = useState<OpdPatient[]>([]);
+  const [admissions, setAdmissions] = useState<Admission[]>([]);
+  const [discharges, setDischarges] = useState<Discharge[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [opdSearch, setOpdSearch] = useState("");
   const [admissionsSearch, setAdmissionsSearch] = useState("");
   const [dischargesSearch, setDischargesSearch] = useState("");
   const [emergencyDirectIpd, setEmergencyDirectIpd] = useState(false);
   const [message, setMessage] = useState("");
-  const [bills, setBills] = useState<Bill[]>([]);
-  const [advances, setAdvances] = useState<AdvanceCollection[]>([]);
-  const [nextOpdNumber, setNextOpdNumber] = useState(1044);
-  const [nextIpdNumber, setNextIpdNumber] = useState(2036);
-  const [nextBillNumber, setNextBillNumber] = useState(1);
-  const [nextAdvanceNumber, setNextAdvanceNumber] = useState(1);
+  const refreshRecords = async () => {
+    const records = await loadReceptionRecords();
+    setOpdPatients(records.opdPatients);
+    setAdmissions(records.admissions);
+    setDischarges(records.discharges);
+  };
+
+  useEffect(() => {
+    let active = true;
+    loadReceptionRecords()
+      .then((records) => {
+        if (!active) return;
+        setOpdPatients(records.opdPatients);
+        setAdmissions(records.admissions);
+        setDischarges(records.discharges);
+      })
+      .catch((error: unknown) => {
+        if (active) setMessage(error instanceof Error ? error.message : "Unable to load hospital records.");
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
 
   const opdSearchResults = useMemo(() => {
     const query = opdSearch.trim().toLowerCase();
@@ -696,146 +421,96 @@ export default function ReceptionDesk() {
     return discharges.filter((patient) => matchesIpdRecord(patient, query));
   }, [discharges, dischargesSearch]);
 
-  const opdPatientOptions = useMemo(
-    () => opdPatients.map(({ id, name }) => ({ id, name })),
-    [opdPatients],
-  );
-  const ipdPatientOptions = useMemo(
-    () => [...admissions, ...discharges].map(({ id, name }) => ({ id, name })),
-    [admissions, discharges],
-  );
-  const opdBills = useMemo(
-    () => bills.filter((bill) => bill.department === "OPD"),
-    [bills],
-  );
-  const ipdBills = useMemo(
-    () => bills.filter((bill) => bill.department === "IPD"),
-    [bills],
-  );
 
-  function registerOpdPatient(event: FormEvent<HTMLFormElement>) {
+  async function registerOpdPatient(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const patientDetails = readPatientDetails(form);
-
     if (!patientDetails) {
       setMessage("Complete the required patient details to continue.");
       return;
     }
-
-    const patient: OpdPatient = {
-      id: `OPD-${nextOpdNumber}`,
-      ...patientDetails,
-    };
-    setOpdPatients((current) => [patient, ...current]);
-    setNextOpdNumber((current) => current + 1);
-    setMessage(`${patient.name} was registered for OPD as ${patient.id}.`);
-    form.reset();
+    setMessage("Saving OPD registration…");
+    try {
+      const result = await saveOpdPatient(patientDetails);
+      await refreshRecords();
+      setMessage(`${String(result.full_name)} registered successfully. Patient No: ${String(result.patient_number)} · OPD No: ${String(result.opd_number)}`);
+      form.reset();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to save OPD registration.");
+    }
   }
 
-  function registerIpdPatient(event: FormEvent<HTMLFormElement>) {
+  async function registerIpdPatient(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const patientDetails = readIpdRegistrationDetails(form);
-
-    if (!patientDetails) {
+    const details = readIpdRegistrationDetails(form);
+    if (!details) {
       setMessage("Complete the required patient details to continue.");
       return;
     }
-
-    const admission: Admission = {
-      id: `IPD-${nextIpdNumber}`,
-      ...patientDetails,
-      source: emergencyDirectIpd ? "Emergency" : "Direct",
-      admittedAt: `${patientDetails.admissionDate} ${patientDetails.admissionTime}`,
-    };
-    setAdmissions((current) => [admission, ...current]);
-    setNextIpdNumber((current) => current + 1);
-    setMessage(`${admission.name} was registered for IPD as ${admission.id}.`);
-    setEmergencyDirectIpd(false);
-    form.reset();
-  }
-
-  function admitFromOpd(patient: OpdPatient) {
-    const { id: opdId, ...patientDetails } = patient;
-    const admission: Admission = {
-      id: `IPD-${nextIpdNumber}`,
-      opdId,
-      ...patientDetails,
-      source: "OPD",
-      admittedAt: "Just now",
-    };
-    setAdmissions((current) => [admission, ...current]);
-    setNextIpdNumber((current) => current + 1);
-    setMessage(`${patient.name} was admitted from OPD.`);
-  }
-
-  function dischargePatient(admission: Admission) {
-    setAdmissions((current) =>
-      current.filter((patient) => patient.id !== admission.id),
-    );
-    setDischarges((current) => [
-      { ...admission, dischargedAt: "Just now" },
-      ...current,
-    ]);
-    setMessage(`${admission.name} was moved to discharge history.`);
-  }
-
-  function createBill(
-    department: Department,
-    patientId: string,
-    service: string,
-    amount: number,
-  ) {
-    const patients = department === "OPD" ? opdPatientOptions : ipdPatientOptions;
-    const patient = patients.find((current) => current.id === patientId);
-    if (!patient) {
-      throw new Error(`Cannot create a ${department} bill for an unknown patient.`);
+    setMessage("Saving IPD admission…");
+    try {
+      const result = await saveDirectIpdPatient({
+        name: details.name, age: details.age, gender: details.gender,
+        address: details.address, phone: details.phone,
+        admissionDate: details.admissionDate ?? "", admissionTime: details.admissionTime ?? "",
+        referringDoctor: details.referringDoctor ?? "", ward: details.ward ?? "",
+        bedNo: details.bedNo ?? "", attenderName: details.attenderName ?? "",
+        attenderRelation: details.attenderRelation ?? "", attenderMobile: details.attenderMobile ?? "",
+        attenderAddress: details.attenderAddress ?? "", emergency: emergencyDirectIpd,
+      });
+      await refreshRecords();
+      setMessage(`${String(result.full_name)} admitted successfully. Patient No: ${String(result.patient_number)} · IP No: ${String(result.ip_number)}`);
+      setEmergencyDirectIpd(false);
+      form.reset();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to save IPD admission.");
     }
-
-    const billId = `BILL-${String(nextBillNumber).padStart(4, "0")}`;
-    setBills((current) => [
-      {
-        id: billId,
-        department,
-        patientId,
-        patientName: patient.name,
-        service,
-        amount,
-        paid: false,
-      },
-      ...current,
-    ]);
-    setNextBillNumber((current) => current + 1);
-    return billId;
   }
 
-  function collectAdvance(patientId: string, amount: number) {
-    const patient = ipdPatientOptions.find((current) => current.id === patientId);
-    if (!patient) {
-      throw new Error(`Cannot record an IPD advance for an unknown patient.`);
+  async function admitFromOpd(patient: OpdPatient) {
+    const now = new Date();
+    const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    const attenderName = window.prompt("Attender name:", patient.name);
+    if (attenderName === null || !attenderName.trim()) return;
+    const attenderRelation = window.prompt("Attender relation:", "Self");
+    if (attenderRelation === null || !attenderRelation.trim()) return;
+    const attenderMobile = window.prompt("Attender mobile number:", patient.phone);
+    if (attenderMobile === null || !attenderMobile.trim()) return;
+    const attenderAddress = window.prompt("Attender address:", patient.address);
+    if (attenderAddress === null || !attenderAddress.trim()) return;
+    const ward = window.prompt("Ward name (optional):", "");
+    if (ward === null) return;
+    const bedNo = window.prompt("Bed number (optional):", "");
+    if (bedNo === null) return;
+    setMessage("Saving IPD admission from OPD…");
+    try {
+      const result = await saveOpdAdmission({
+        patientId: patient.patientId, visitId: patient.visitId,
+        admissionDate: date, admissionTime: time, referringDoctor: "",
+        ward, bedNo, attenderName, attenderRelation, attenderMobile, attenderAddress,
+      });
+      await refreshRecords();
+      setMessage(`${patient.name} admitted successfully. IP No: ${String(result.ip_number)}`);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to admit this OPD patient.");
     }
-
-    const advanceId = `ADV-${String(nextAdvanceNumber).padStart(4, "0")}`;
-    setAdvances((current) => [
-      {
-        id: advanceId,
-        patientId,
-        patientName: patient.name,
-        amount,
-        collectedAt: "Just now",
-      },
-      ...current,
-    ]);
-    setNextAdvanceNumber((current) => current + 1);
-    return advanceId;
   }
 
-  function markBillPaid(billId: string) {
-    setBills((current) =>
-      current.map((bill) => (bill.id === billId ? { ...bill, paid: true } : bill)),
-    );
+  async function dischargePatient(admission: Admission) {
+    if (!window.confirm(`Discharge ${admission.name} (${admission.id})?`)) return;
+    setMessage("Saving discharge…");
+    try {
+      await saveDischargeAdmission(admission.admissionId);
+      await refreshRecords();
+      setMessage(`${admission.name} was discharged successfully.`);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to discharge this patient.");
+    }
   }
+
 
   return (
     <div className={styles.reception}>
@@ -845,7 +520,7 @@ export default function ReceptionDesk() {
           <h1>Patient reception</h1>
           <p>Register and find patients, manage admissions, and create bills.</p>
         </div>
-        <span className={styles.previewLabel}>SESSION PREVIEW</span>
+        <span className={styles.previewLabel}>{isLoading ? "LOADING RECORDS" : "LIVE RECORDS"}</span>
       </header>
 
       <div className={styles.workflowTabs} role="group" aria-label="Patient workflow">
@@ -888,15 +563,6 @@ export default function ReceptionDesk() {
                   <p className={styles.actionMessage} role="status">{message}</p>
                 )}
               </section>
-              <BillingPanel
-                advances={advances}
-                bills={opdBills}
-                department="OPD"
-                onCollectAdvance={collectAdvance}
-                onCreateBill={createBill}
-                onMarkPaid={markBillPaid}
-                patients={opdPatientOptions}
-              />
             </div>
 
             <section className={styles.panel} aria-labelledby="opd-search-title">
@@ -984,15 +650,6 @@ export default function ReceptionDesk() {
                   <p className={styles.actionMessage} role="status">{message}</p>
                 )}
               </section>
-              <BillingPanel
-                advances={advances}
-                bills={ipdBills}
-                department="IPD"
-                onCollectAdvance={collectAdvance}
-                onCreateBill={createBill}
-                onMarkPaid={markBillPaid}
-                patients={ipdPatientOptions}
-              />
             </div>
 
             <div className={styles.workflowColumn}>
@@ -1012,64 +669,21 @@ export default function ReceptionDesk() {
                   <input
                     aria-label="Search current admissions"
                     onChange={(event) => setAdmissionsSearch(event.target.value)}
-                    placeholder="Search by name, IPD ID, phone, ward, or bed"
+                    placeholder="Search by name, IP No., mobile, ward or bed"
                     value={admissionsSearch}
                   />
                 </label>
-                <div className={styles.recordList}>
-                  {currentAdmissionResults.length ? (
-                    currentAdmissionResults.map((admission) => (
-                      <article className={styles.recordRow} key={admission.id}>
-                        <span className={styles.patientAvatar}>
-                          {admission.name.slice(0, 1)}
-                        </span>
-                        <span className={styles.recordIdentity}>
-                          <strong>{admission.name}</strong>
-                          <small>
-                            {admission.id} · {admission.source}
-                            {admission.opdId ? ` · ${admission.opdId}` : ""}
-                            {` · ${admission.age} · ${admission.gender}`}
-                          </small>
-                          {(admission.ward || admission.bedNo) && (
-                            <small>
-                              {admission.ward ?? ""}
-                              {admission.bedNo ? ` · Bed ${admission.bedNo}` : ""}
-                            </small>
-                          )}
-                          {(admission.referringDoctor || admission.attenderName) && (
-                            <small>
-                              {admission.referringDoctor
-                                ? `Ref. Doctor: ${admission.referringDoctor}`
-                                : ""}
-                              {admission.referringDoctor && admission.attenderName
-                                ? " · "
-                                : ""}
-                              {admission.attenderName
-                                ? `Attender: ${admission.attenderName}${admission.attenderRelation ? ` · ${admission.attenderRelation}` : ""}${admission.attenderMobile ? ` · ${admission.attenderMobile}` : ""}${admission.attenderAddress ? ` · ${admission.attenderAddress}` : ""}`
-                                : ""}
-                            </small>
-                          )}
-                        </span>
-                        <span className={styles.recordDate}>{admission.admittedAt}</span>
-                        <button
-                          className={styles.textButton}
-                          onClick={() => dischargePatient(admission)}
-                          type="button"
-                        >
-                          Discharge
-                        </button>
-                      </article>
-                    ))
-                  ) : (
-                    <p className={styles.emptyState}>
-                      {admissions.length
-                        ? "No current admissions match this search."
-                        : "No current admissions."}
-                    </p>
-                  )}
-                </div>
+                <AdmissionsBillingTable
+                  admissions={currentAdmissionResults}
+                  onRefresh={refreshRecords}
+                  onDischarge={(row) => {
+                    const originalAdmission = admissions.find(
+                      (item) => item.admissionId === row.admissionId,
+                    );
+                    if (originalAdmission) void dischargePatient(originalAdmission);
+                  }}
+                />
               </section>
-
               <section className={styles.panel} aria-labelledby="discharge-history-title">
                 <div className={styles.panelHeading}>
                   <div>
@@ -1143,7 +757,7 @@ export default function ReceptionDesk() {
       )}
 
       <p className={styles.previewNote}>
-        Preview data only. Changes reset when this page is refreshed.
+        Patient registration, admissions, bills, payments, advance deposits and discharge history are connected to Supabase.
       </p>
     </div>
   );

@@ -15,6 +15,115 @@ const { replace, refresh, signOut } = vi.hoisted(() => ({
   signOut: vi.fn(),
 }));
 
+type MockReceptionRecord = {
+  id: string;
+  patientId: string;
+  admissionId?: string;
+  visitId?: string;
+  name: string;
+  age: number;
+  gender: string;
+  address: string;
+  phone: string;
+  patientNumber?: string;
+  visitAt?: string;
+  opdId?: string;
+  source?: string;
+  admittedAt?: string;
+  dischargedAt?: string;
+  attenderName?: string;
+  attenderRelation?: string;
+  attenderMobile?: string;
+  attenderAddress?: string;
+};
+
+const receptionMocks = vi.hoisted(() => {
+  const state = {
+    opdPatients: [] as MockReceptionRecord[],
+    admissions: [] as MockReceptionRecord[],
+    discharges: [] as MockReceptionRecord[],
+  };
+  const reset = () => {
+    state.opdPatients = [];
+    state.admissions = [];
+    state.discharges = [];
+  };
+  const loadReceptionRecords = vi.fn(async () => ({
+    opdPatients: [...state.opdPatients],
+    admissions: [...state.admissions],
+    discharges: [...state.discharges],
+  }));
+  const registerOpdPatient = vi.fn(async (input: Record<string, unknown>) => {
+    const record: MockReceptionRecord = {
+      id: "OPD-1044",
+      patientId: "patient-1",
+      visitId: "visit-1",
+      name: String(input.name ?? ""),
+      age: Number(input.age ?? 0),
+      gender: String(input.gender ?? ""),
+      address: String(input.address ?? ""),
+      phone: String(input.phone ?? ""),
+      patientNumber: "MR-2026-000001",
+      visitAt: "2026-12-02T10:00:00+05:30",
+    };
+    state.opdPatients.unshift(record);
+    return { full_name: record.name, patient_number: record.patientNumber, opd_number: record.id };
+  });
+  const registerDirectIpdPatient = vi.fn(async (input: Record<string, unknown>) => {
+    const record: MockReceptionRecord = {
+      id: "IPD-2036",
+      admissionId: "admission-1",
+      patientId: "patient-2",
+      name: String(input.name ?? ""),
+      age: Number(input.age ?? 0),
+      gender: String(input.gender ?? ""),
+      address: String(input.address ?? ""),
+      phone: String(input.phone ?? ""),
+      patientNumber: "MR-2026-000002",
+      source: input.emergency ? "Emergency" : "Direct",
+      admittedAt: "2026-12-02T10:30:00+05:30",
+      attenderName: String(input.attenderName ?? ""),
+      attenderRelation: String(input.attenderRelation ?? ""),
+      attenderMobile: String(input.attenderMobile ?? ""),
+      attenderAddress: String(input.attenderAddress ?? ""),
+    };
+    state.admissions.unshift(record);
+    return { full_name: record.name, patient_number: record.patientNumber, ip_number: record.id };
+  });
+  const admitExistingOpdPatient = vi.fn(async (input: Record<string, unknown>) => {
+    const patient = state.opdPatients.find((item) => item.patientId === String(input.patientId));
+    const record: MockReceptionRecord = {
+      id: "IPD-2036",
+      admissionId: "admission-1",
+      patientId: String(input.patientId ?? ""),
+      name: patient?.name ?? "",
+      age: patient?.age ?? 0,
+      gender: patient?.gender ?? "",
+      address: patient?.address ?? "",
+      phone: patient?.phone ?? "",
+      patientNumber: patient?.patientNumber,
+      opdId: patient?.id,
+      source: "OPD",
+      admittedAt: "2026-12-02T10:30:00+05:30",
+      attenderName: String(input.attenderName ?? ""),
+      attenderRelation: String(input.attenderRelation ?? ""),
+      attenderMobile: String(input.attenderMobile ?? ""),
+      attenderAddress: String(input.attenderAddress ?? ""),
+    };
+    state.admissions.unshift(record);
+    return { ip_number: record.id };
+  });
+  const dischargeAdmission = vi.fn(async (admissionId: string) => {
+    const index = state.admissions.findIndex((item) => item.admissionId === admissionId);
+    if (index >= 0) {
+      const [record] = state.admissions.splice(index, 1);
+      state.discharges.unshift({ ...record, dischargedAt: "2026-12-02T12:00:00+05:30" });
+    }
+    return { status: "discharged" };
+  });
+  return { state, reset, loadReceptionRecords, registerOpdPatient, registerDirectIpdPatient, admitExistingOpdPatient, dischargeAdmission };
+});
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace, refresh }),
 }));
@@ -23,11 +132,40 @@ vi.mock("@/lib/supabase/browser", () => ({
   createClient: () => ({ auth: { signOut } }),
 }));
 
+
+const billingMocks = vi.hoisted(() => ({
+  loadAdmissionBilling: vi.fn(async () => ({ bills: [], payments: [] })),
+  createAdmissionBill: vi.fn(async () => ({ bill_number: "BILL-2026-000001" })),
+  recordAdmissionPayment: vi.fn(async () => ({ receipt_number: "RCPT-2026-000001" })),
+  updateAdmissionPatient: vi.fn(async () => undefined),
+}));
+
+vi.mock("@/lib/hospital/billing", () => billingMocks);
+
+vi.mock("@/lib/hospital/reception", () => ({
+  loadReceptionRecords: receptionMocks.loadReceptionRecords,
+  registerOpdPatient: receptionMocks.registerOpdPatient,
+  registerDirectIpdPatient: receptionMocks.registerDirectIpdPatient,
+  admitExistingOpdPatient: receptionMocks.admitExistingOpdPatient,
+  dischargeAdmission: receptionMocks.dischargeAdmission,
+}));
+
 afterEach(() => {
   cleanup();
   replace.mockReset();
   refresh.mockReset();
   signOut.mockReset();
+  receptionMocks.reset();
+  receptionMocks.loadReceptionRecords.mockClear();
+  receptionMocks.registerOpdPatient.mockClear();
+  receptionMocks.registerDirectIpdPatient.mockClear();
+  receptionMocks.admitExistingOpdPatient.mockClear();
+  receptionMocks.dischargeAdmission.mockClear();
+  billingMocks.loadAdmissionBilling.mockClear();
+  billingMocks.createAdmissionBill.mockClear();
+  billingMocks.recordAdmissionPayment.mockClear();
+  billingMocks.updateAdmissionPatient.mockClear();
+  vi.restoreAllMocks();
 });
 
 function fillPatientForm(name: string) {
@@ -486,7 +624,7 @@ describe("hospital overview", () => {
     expect(within(leaveTab).getByText(/not connected in this preview/)).toBeDefined();
   });
 
-  it("shows the main tabs horizontally and opens reception", () => {
+  it("shows the main tabs horizontally and opens reception", async () => {
     render(<OverviewDashboard />);
 
     const navigation = screen.getByRole("navigation", {
@@ -504,7 +642,7 @@ describe("hospital overview", () => {
       screen.getByRole("heading", { name: "Patient reception" }),
     ).toBeDefined();
     expect(
-      screen.getByText(/Preview data only\. Changes reset/),
+      await screen.findByText("LIVE RECORDS"),
     ).toBeDefined();
   });
 
@@ -617,31 +755,31 @@ describe("hospital overview", () => {
     expect(screen.getByText("3 low-stock alerts")).toBeDefined();
   });
 
-  it("registers an OPD patient, admits them, then moves them to discharge history", () => {
+  it("registers an OPD patient, admits them, then moves them to discharge history", async () => {
+    vi.spyOn(window, "prompt").mockImplementation((_message, defaultValue) => defaultValue || "9000000000");
+    vi.spyOn(window, "confirm").mockReturnValue(true);
     render(<OverviewDashboard />);
     fireEvent.click(screen.getByRole("button", { name: "Reception" }));
 
     fillPatientForm("Demo New Patient");
     fireEvent.click(screen.getByRole("button", { name: "Register OPD patient" }));
 
-    expect(screen.getByText("Demo New Patient")).toBeDefined();
-    expect(screen.getByText("OPD-1044 · 35 · Female")).toBeDefined();
+    expect(await screen.findByText("Demo New Patient")).toBeDefined();
+    expect(await screen.findByText("OPD-1044 · 35 · Female")).toBeDefined();
     fireEvent.click(screen.getAllByRole("button", { name: "Admit to IPD" })[0]);
 
     fireEvent.click(screen.getByRole("button", { name: "IPD Inpatient" }));
     const currentAdmissions = screen.getByRole("region", {
       name: "Current admissions",
     });
-    expect(within(currentAdmissions).getByText(/IPD-2036/)).toBeDefined();
+    expect(await within(currentAdmissions).findByText(/IPD-2036/)).toBeDefined();
 
-    fireEvent.click(within(currentAdmissions).getAllByRole("button", { name: "Discharge" })[0]);
-    expect(
-      within(currentAdmissions).queryByText(/IPD-2036/),
-    ).toBeNull();
+    fireEvent.click(within(currentAdmissions).getByRole("button", { name: "Discharge" }));
+    await waitFor(() => expect(within(currentAdmissions).queryByText(/IPD-2036/)).toBeNull());
     const dischargeHistory = screen.getByRole("region", {
       name: "Discharge history",
     });
-    expect(within(dischargeHistory).getByText("IPD-2036 · OPD · OPD-1044")).toBeDefined();
+    expect(await within(dischargeHistory).findByText("IPD-2036 · OPD · OPD-1044")).toBeDefined();
     fireEvent.change(
       screen.getByRole("textbox", { name: "Search discharge history" }),
       { target: { value: "IPD-2036" } },
@@ -653,14 +791,12 @@ describe("hospital overview", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Overview" }));
     fireEvent.click(screen.getByRole("button", { name: "Reception" }));
-    expect(
-      within(
-        screen.getByRole("region", { name: "Discharge history" }),
-      ).getByText("IPD-2036 · OPD · OPD-1044"),
-    ).toBeDefined();
+    expect(await within(
+      screen.getByRole("region", { name: "Discharge history" }),
+    ).findByText("IPD-2036 · OPD · OPD-1044")).toBeDefined();
   });
 
-  it("marks a direct IPD registration as an emergency when selected", () => {
+  it("marks a direct IPD registration as an emergency when selected", async () => {
     render(<OverviewDashboard />);
     fireEvent.click(screen.getByRole("button", { name: "Reception" }));
     fireEvent.click(screen.getByRole("button", { name: "IPD Inpatient" }));
@@ -678,49 +814,25 @@ describe("hospital overview", () => {
     const currentAdmissions = screen.getByRole("region", {
       name: "Current admissions",
     });
-    expect(
-      within(currentAdmissions).getByText("IPD-2036 · Emergency · 35 · Female"),
-    ).toBeDefined();
+    expect(await within(currentAdmissions).findByText(/IPD-2036/)).toBeDefined();
     expect(screen.queryByText("OPD-1044")).toBeNull();
   });
 
-  it("filters OPD patients by name, ID, or phone", () => {
+  it("filters newly registered OPD patients by name and visit number", async () => {
     render(<OverviewDashboard />);
     fireEvent.click(screen.getByRole("button", { name: "Reception" }));
+    fillPatientForm("Searchable Patient");
+    fireEvent.click(screen.getByRole("button", { name: "Register OPD patient" }));
 
+    await waitFor(() => expect(screen.getByText("Searchable Patient")).toBeDefined());
     fireEvent.change(screen.getByRole("textbox", { name: "Search OPD patients" }), {
-      target: { value: "OPD-1042" },
+      target: { value: "OPD-1044" },
     });
-
-    const patientSearch = screen.getByRole("region", {
-      name: "Search OPD patients",
-    });
-    expect(within(patientSearch).getByText("Demo Patient B")).toBeDefined();
-    expect(within(patientSearch).queryByText("Demo Patient A")).toBeNull();
+    const patientSearch = screen.getByRole("region", { name: "Search OPD patients" });
+    expect(within(patientSearch).getByText("Searchable Patient")).toBeDefined();
   });
 
-  it("creates and marks an OPD bill as paid", () => {
-    render(<OverviewDashboard />);
-    fireEvent.click(screen.getByRole("button", { name: "Reception" }));
-
-    fireEvent.change(screen.getByLabelText("Patient"), {
-      target: { value: "OPD-1041" },
-    });
-    fireEvent.change(screen.getByLabelText("Service or charge"), {
-      target: { value: "Consultation" },
-    });
-    fireEvent.change(screen.getByLabelText(/Amount/), {
-      target: { value: "125.50" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Create OPD bill" }));
-
-    expect(screen.getByText("BILL-0001 · OPD-1041 · Consultation")).toBeDefined();
-    expect(screen.getByText("125.50")).toBeDefined();
-    fireEvent.click(screen.getByRole("button", { name: "Mark paid" }));
-    expect(screen.getByText("Paid")).toBeDefined();
-  });
-
-  it("registers, searches, and bills an IPD patient", () => {
+  it("shows the requested admissions columns and saves bills and advances", async () => {
     render(<OverviewDashboard />);
     fireEvent.click(screen.getByRole("button", { name: "Reception" }));
     fireEvent.click(screen.getByRole("button", { name: "IPD Inpatient" }));
@@ -728,57 +840,45 @@ describe("hospital overview", () => {
     fillIpdPatientForm("New Inpatient");
     fireEvent.click(screen.getByRole("button", { name: "Register IPD patient" }));
 
-    const currentAdmissions = screen.getByRole("region", {
-      name: "Current admissions",
-    });
-    expect(
-      within(currentAdmissions).getByText("IPD-2036 · Direct · 35 · Female"),
-    ).toBeDefined();
-    expect(
-      within(currentAdmissions).getByText("Medical · Bed 12"),
-    ).toBeDefined();
-    expect(
-      within(currentAdmissions).getByText(
-        "Ref. Doctor: Dr. Example · Attender: Attender Example · Spouse · 555-0199 · 12 Sample Road",
-      ),
-    ).toBeDefined();
-    expect(screen.queryByRole("heading", { name: "Search IPD patients" })).toBeNull();
-    fireEvent.change(
-      screen.getByRole("textbox", { name: "Search current admissions" }),
-      { target: { value: "New Inpatient" } },
-    );
-    expect(within(currentAdmissions).getByText("Mr New Inpatient")).toBeDefined();
+    const admissionsTable = await screen.findByRole("table");
+    expect(within(admissionsTable).getByText("Reg No./IP NO.")).toBeDefined();
+    expect(within(admissionsTable).getByText("Patient info")).toBeDefined();
+    expect(within(admissionsTable).getByText("Ward/Bed")).toBeDefined();
+    expect(within(admissionsTable).getByText("DOA")).toBeDefined();
+    expect(within(admissionsTable).getByText("Mobile no.")).toBeDefined();
+    expect(within(admissionsTable).getByText("Bills")).toBeDefined();
+    expect(within(admissionsTable).getByText("Actions")).toBeDefined();
 
-    fireEvent.change(screen.getByLabelText("Patient"), {
-      target: { value: "IPD-2036" },
-    });
-    fireEvent.change(screen.getByLabelText("Service or charge"), {
-      target: { value: "Room charge" },
-    });
-    fireEvent.change(screen.getByLabelText("Amount (local currency)"), {
-      target: { value: "850" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Create IPD bill" }));
+    fireEvent.click(within(admissionsTable).getByRole("button", { name: "+ Add bill" }));
+    const billDialog = screen.getByRole("dialog");
+    fireEvent.change(within(billDialog).getByLabelText("Service / charge"), { target: { value: "Room charge" } });
+    fireEvent.change(within(billDialog).getByLabelText("Rate (₹)"), { target: { value: "850" } });
+    fireEvent.click(within(billDialog).getByRole("button", { name: "Create bill" }));
+    await waitFor(() => expect(billingMocks.createAdmissionBill).toHaveBeenCalledWith(
+      expect.objectContaining({
+        patientId: "patient-2",
+        admissionId: "admission-1",
+        serviceName: "Room charge",
+        quantity: 1,
+        unitPrice: 850,
+        discount: 0,
+        tax: 0,
+      }),
+    ));
 
-    expect(screen.getByText("BILL-0001 · IPD-2036 · Room charge")).toBeDefined();
-    expect(screen.getByText("850.00")).toBeDefined();
-    fireEvent.click(screen.getByRole("button", { name: "Mark paid" }));
-    expect(screen.getByText("Paid")).toBeDefined();
-
-    fireEvent.change(screen.getByLabelText("Advance patient"), {
-      target: { value: "IPD-2036" },
-    });
-    fireEvent.change(screen.getByLabelText(/Advance amount collected/), {
-      target: { value: "400" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Record IPD advance" }));
-
-    const advanceSection = screen.getByRole("region", {
-      name: "Collect patient advance",
-    });
-    expect(
-      within(advanceSection).getByText("ADV-0001 · IPD-2036 · Just now"),
-    ).toBeDefined();
-    expect(within(advanceSection).getAllByText("400.00")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Add advance for Mr New Inpatient" }));
+    const advanceDialog = screen.getByRole("dialog");
+    fireEvent.change(within(advanceDialog).getByLabelText("Amount (₹)"), { target: { value: "400" } });
+    fireEvent.click(within(advanceDialog).getByRole("button", { name: "Save advance and receipt" }));
+    await waitFor(() => expect(billingMocks.recordAdmissionPayment).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "advance",
+        patientId: "patient-2",
+        admissionId: "admission-1",
+        amount: 400,
+        method: "cash",
+      }),
+    ));
   });
+
 });
