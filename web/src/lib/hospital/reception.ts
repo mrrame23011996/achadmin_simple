@@ -1,0 +1,231 @@
+import { createClient } from "@/lib/supabase/browser";
+
+export type PatientInput = {
+  name: string;
+  age: number;
+  gender: string;
+  address: string;
+  phone: string;
+};
+
+export type IpdInput = PatientInput & {
+  admissionDate: string;
+  admissionTime: string;
+  referringDoctor: string;
+  ward: string;
+  bedNo: string;
+  attenderName: string;
+  attenderRelation: string;
+  attenderMobile: string;
+  attenderAddress: string;
+  emergency: boolean;
+};
+
+export type OpdPatientRecord = PatientInput & {
+  id: string;
+  patientId: string;
+  visitId: string;
+  patientNumber: string;
+  visitAt: string;
+};
+
+export type AdmissionRecord = PatientInput & {
+  id: string;
+  admissionId: string;
+  patientId: string;
+  opdId?: string;
+  source: "OPD" | "Direct" | "Emergency";
+  admittedAt: string;
+  dischargedAt?: string;
+  referringDoctor?: string;
+  ward?: string;
+  bedNo?: string;
+  attenderName?: string;
+  attenderRelation?: string;
+  attenderMobile?: string;
+  attenderAddress?: string;
+};
+
+type PatientRow = {
+  id: string;
+  patient_number: string;
+  full_name: string;
+  age: number | null;
+  gender: string | null;
+  address: string | null;
+  phone: string | null;
+};
+
+function toPatient(row: PatientRow): PatientInput {
+  return {
+    name: row.full_name,
+    age: row.age ?? 0,
+    gender: row.gender ?? "",
+    address: row.address ?? "",
+    phone: row.phone ?? "",
+  };
+}
+
+function throwIfError(error: { message: string } | null) {
+  if (error) throw new Error(error.message);
+}
+
+export async function loadReceptionRecords(): Promise<{
+  opdPatients: OpdPatientRecord[];
+  admissions: AdmissionRecord[];
+  discharges: AdmissionRecord[];
+}> {
+  const supabase = createClient();
+  const [patientsResult, visitsResult, admissionsResult] = await Promise.all([
+    supabase
+      .from("patients")
+      .select("id, patient_number, full_name, age, gender, address, phone")
+      .order("created_at", { ascending: false })
+      .limit(1000),
+    supabase
+      .from("opd_visits")
+      .select("id, opd_number, patient_id, visit_at")
+      .order("visit_at", { ascending: false })
+      .limit(1000),
+    supabase
+      .from("admissions")
+      .select(
+        "id, ip_number, patient_id, opd_visit_id, admission_source, admitted_at, discharged_at, referring_doctor, ward_name, bed_number, attender_name, attender_relation, attender_mobile, attender_address, status",
+      )
+      .order("admitted_at", { ascending: false })
+      .limit(1000),
+  ]);
+
+  throwIfError(patientsResult.error);
+  throwIfError(visitsResult.error);
+  throwIfError(admissionsResult.error);
+
+  const patients = new Map(
+    ((patientsResult.data ?? []) as PatientRow[]).map((patient) => [
+      patient.id,
+      patient,
+    ]),
+  );
+
+  const opdPatients: OpdPatientRecord[] = (visitsResult.data ?? [])
+    .flatMap((visit) => {
+      const patient = patients.get(visit.patient_id);
+      if (!patient) return [];
+      return [{
+        ...toPatient(patient),
+        id: visit.opd_number,
+        patientId: patient.id,
+        visitId: visit.id,
+        patientNumber: patient.patient_number,
+        visitAt: visit.visit_at,
+      }];
+    });
+
+  const mapAdmission = (row: (typeof admissionsResult.data)[number]) => {
+    const patient = patients.get(row.patient_id);
+    if (!patient) return null;
+    return {
+      ...toPatient(patient),
+      id: row.ip_number,
+      admissionId: row.id,
+      patientId: patient.id,
+      opdId: row.opd_visit_id ?? undefined,
+      source: row.admission_source as AdmissionRecord["source"],
+      admittedAt: row.admitted_at,
+      dischargedAt: row.discharged_at ?? undefined,
+      referringDoctor: row.referring_doctor ?? undefined,
+      ward: row.ward_name ?? undefined,
+      bedNo: row.bed_number ?? undefined,
+      attenderName: row.attender_name,
+      attenderRelation: row.attender_relation,
+      attenderMobile: row.attender_mobile,
+      attenderAddress: row.attender_address,
+    } satisfies AdmissionRecord;
+  };
+
+  const allAdmissions = (admissionsResult.data ?? [])
+    .map(mapAdmission)
+    .filter((record): record is AdmissionRecord => record !== null);
+
+  return {
+    opdPatients,
+    admissions: allAdmissions.filter((record) => !record.dischargedAt),
+    discharges: allAdmissions.filter((record) => Boolean(record.dischargedAt)),
+  };
+}
+
+export async function registerOpdPatient(input: PatientInput) {
+  const { data, error } = await createClient().rpc("register_opd_patient", {
+    p_name: input.name,
+    p_age: input.age,
+    p_gender: input.gender,
+    p_address: input.address,
+    p_phone: input.phone || null,
+  });
+  throwIfError(error);
+  return data as Record<string, unknown>;
+}
+
+export async function registerDirectIpdPatient(input: IpdInput) {
+  const { data, error } = await createClient().rpc("register_direct_ipd_patient", {
+    p_name: input.name,
+    p_age: input.age,
+    p_gender: input.gender,
+    p_address: input.address,
+    p_phone: input.phone || null,
+    p_admission_date: input.admissionDate,
+    p_admission_time: input.admissionTime,
+    p_referring_doctor: input.referringDoctor || null,
+    p_ward_name: input.ward,
+    p_bed_number: input.bedNo || null,
+    p_attender_name: input.attenderName,
+    p_attender_relation: input.attenderRelation,
+    p_attender_mobile: input.attenderMobile,
+    p_attender_address: input.attenderAddress,
+    p_emergency: input.emergency,
+  });
+  throwIfError(error);
+  return data as Record<string, unknown>;
+}
+
+export async function admitExistingOpdPatient(input: {
+  patientId: string;
+  visitId: string;
+  admissionDate: string;
+  admissionTime: string;
+  referringDoctor: string;
+  ward: string;
+  bedNo: string;
+  attenderName: string;
+  attenderRelation: string;
+  attenderMobile: string;
+  attenderAddress: string;
+}) {
+  const { data, error } = await createClient().rpc(
+    "admit_existing_opd_patient",
+    {
+      p_patient_id: input.patientId,
+      p_opd_visit_id: input.visitId,
+      p_admission_date: input.admissionDate,
+      p_admission_time: input.admissionTime,
+      p_referring_doctor: input.referringDoctor || null,
+      p_ward_name: input.ward || null,
+      p_bed_number: input.bedNo || null,
+      p_attender_name: input.attenderName,
+      p_attender_relation: input.attenderRelation,
+      p_attender_mobile: input.attenderMobile,
+      p_attender_address: input.attenderAddress,
+    },
+  );
+  throwIfError(error);
+  return data as Record<string, unknown>;
+}
+
+export async function dischargeAdmission(admissionId: string, notes = "") {
+  const { data, error } = await createClient().rpc("discharge_ipd_patient", {
+    p_admission_id: admissionId,
+    p_discharge_notes: notes || null,
+  });
+  throwIfError(error);
+  return data as Record<string, unknown>;
+}
