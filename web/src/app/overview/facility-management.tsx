@@ -8,6 +8,7 @@ type EquipmentStatus = "Operational" | "Maintenance" | "Out of service";
 
 type Equipment = {
   id: string;
+  equipmentNumber: string;
   name: string;
   category: string;
   serialNumber: string;
@@ -19,6 +20,7 @@ type Equipment = {
 
 type Supply = {
   id: string;
+  itemCode: string;
   name: string;
   category: string;
   quantity: number;
@@ -30,6 +32,7 @@ type SupplyRequestStatus = "Pending" | "Approved" | "Declined";
 
 type SupplyRequest = {
   id: string;
+  requestNumber: string;
   employeeName: string;
   department: string;
   supplyId: string;
@@ -343,7 +346,7 @@ export default function FacilityManagement() {
                     <tr key={item.id}>
                       <th scope="row">
                         <strong>{item.name}</strong>
-                        <span>{item.id}</span>
+                        <span>{item.equipmentNumber}</span>
                       </th>
                       <td>{item.category}<span>{item.serialNumber}</span></td>
                       <td>{item.department}<span>{item.location}</span></td>
@@ -484,7 +487,7 @@ export default function FacilityManagement() {
                       <tr key={supply.id}>
                         <th scope="row">
                           <strong>{supply.name}</strong>
-                          <span>{supply.id}</span>
+                          <span>{supply.itemCode}</span>
                         </th>
                         <td>{supply.category}</td>
                         <td>{supply.quantity} {supply.unit}</td>
@@ -532,7 +535,7 @@ export default function FacilityManagement() {
                     <div className={styles.requestHeading}>
                       <div>
                         <strong id={`supply-request-${request.id}`}>
-                          {request.id} · {getSupplyName(supplies, request.supplyId)}
+                          {request.requestNumber} · {getSupplyName(supplies, request.supplyId)}
                         </strong>
                         <span>{request.employeeName} · {request.department}</span>
                       </div>
