@@ -14,6 +14,8 @@ type AdmissionRow = {
   id: string;
   admissionId: string;
   patientId: string;
+  patientNumber?: string;
+  opdId?: string;
   name: string;
   age: number;
   gender: string;
@@ -165,7 +167,7 @@ export default function AdmissionBillingTable({
 
   async function payBill(admission: AdmissionRow, bill: BillingBill) {
     const paid = payments
-      .filter((payment) => payment.billId === bill.id && payment.paymentType === "bill")
+      .filter((payment) => payment.bill_id === bill.id && payment.payment_type === "bill")
       .reduce((sum, payment) => sum + payment.amount, 0);
     const outstanding = Math.max(0, bill.total_amount - paid);
     if (outstanding <= 0) return;
@@ -308,7 +310,7 @@ export default function AdmissionBillingTable({
               return (
                 <tr key={admission.admissionId}>
                   <td style={td}>
-                    <strong>{admission.id}</strong>
+                    <strong>{admission.patientNumber ?? "—"} / {admission.id}</strong>
                     <div style={{ color: "var(--blue-grey)", fontSize: 10 }}>{admission.opdId ?? "Direct IPD"}</div>
                   </td>
                   <td style={td}>
@@ -322,7 +324,7 @@ export default function AdmissionBillingTable({
                     <strong>{patientBills.length} bill(s)</strong>
                     {patientBills.map((bill) => {
                       const paid = payments
-                        .filter((payment) => payment.billId === bill.id && payment.paymentType === "bill")
+                        .filter((payment) => payment.bill_id === bill.id && payment.payment_type === "bill")
                         .reduce((sum, payment) => sum + payment.amount, 0);
                       const due = Math.max(0, bill.total_amount - paid);
                       return (
