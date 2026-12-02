@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { loadReceptionRecords, registerOpdPatient as saveOpdPatient, registerDirectIpdPatient as saveDirectIpdPatient, admitExistingOpdPatient as saveOpdAdmission, dischargeAdmission as saveDischargeAdmission } from "@/lib/hospital/reception";
 import styles from "./reception.module.css";
 
 type PatientDetails = {
@@ -13,10 +14,16 @@ type PatientDetails = {
 
 type OpdPatient = PatientDetails & {
   id: string;
+  patientId: string;
+  visitId: string;
+  patientNumber: string;
+  visitAt: string;
 };
 
 type Admission = PatientDetails & {
   id: string;
+  admissionId: string;
+  patientId: string;
   opdId?: string;
   prefix?: string;
   source: "OPD" | "Direct" | "Emergency";
@@ -60,72 +67,6 @@ type PatientOption = {
   id: string;
   name: string;
 };
-
-const initialOpdPatients: OpdPatient[] = [
-  {
-    id: "OPD-1041",
-    name: "Demo Patient A",
-    age: 34,
-    gender: "Female",
-    address: "Demo address 1",
-    phone: "555-0101",
-  },
-  {
-    id: "OPD-1042",
-    name: "Demo Patient B",
-    age: 46,
-    gender: "Male",
-    address: "Demo address 2",
-    phone: "555-0102",
-  },
-  {
-    id: "OPD-1043",
-    name: "Demo Patient C",
-    age: 28,
-    gender: "Other",
-    address: "Demo address 3",
-    phone: "555-0103",
-  },
-];
-
-const initialAdmissions: Admission[] = [
-  {
-    id: "IPD-2034",
-    opdId: "OPD-1038",
-    name: "Demo Patient D",
-    age: 51,
-    gender: "Female",
-    address: "Demo address 4",
-    phone: "555-0104",
-    source: "OPD",
-    admittedAt: "Today, 9:15 AM",
-  },
-  {
-    id: "IPD-2035",
-    name: "Demo Patient E",
-    age: 39,
-    gender: "Male",
-    address: "Demo address 5",
-    phone: "555-0105",
-    source: "Emergency",
-    admittedAt: "Today, 10:40 AM",
-  },
-];
-
-const initialDischarges: Discharge[] = [
-  {
-    id: "IPD-2029",
-    opdId: "OPD-1031",
-    name: "Demo Patient F",
-    age: 63,
-    gender: "Female",
-    address: "Demo address 6",
-    phone: "555-0106",
-    source: "OPD",
-    admittedAt: "Nov 25, 2026",
-    dischargedAt: "Nov 27, 2026",
-  },
-];
 
 function readPatientDetails(form: HTMLFormElement): PatientDetails | null {
   const formData = new FormData(form);
@@ -663,9 +604,10 @@ function BillingPanel({
 
 export default function ReceptionDesk() {
   const [activeDepartment, setActiveDepartment] = useState<Department>("OPD");
-  const [opdPatients, setOpdPatients] = useState(initialOpdPatients);
-  const [admissions, setAdmissions] = useState(initialAdmissions);
-  const [discharges, setDischarges] = useState(initialDischarges);
+  const [opdPatients, setOpdPatients] = useState<OpdPatient[]>([]);
+  const [admissions, setAdmissions] = useState<Admission[]>([]);
+  const [discharges, setDischarges] = useState<Discharge[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [opdSearch, setOpdSearch] = useState("");
   const [admissionsSearch, setAdmissionsSearch] = useState("");
   const [dischargesSearch, setDischargesSearch] = useState("");
@@ -673,10 +615,31 @@ export default function ReceptionDesk() {
   const [message, setMessage] = useState("");
   const [bills, setBills] = useState<Bill[]>([]);
   const [advances, setAdvances] = useState<AdvanceCollection[]>([]);
-  const [nextOpdNumber, setNextOpdNumber] = useState(1044);
-  const [nextIpdNumber, setNextIpdNumber] = useState(2036);
-  const [nextBillNumber, setNextBillNumber] = useState(1);
-  const [nextAdvanceNumber, setNextAdvanceNumber] = useState(1);
+  const refreshRecords = async () => {
+    const records = await loadReceptionRecords();
+    setOpdPatients(records.opdPatients);
+    setAdmissions(records.admissions);
+    setDischarges(records.discharges);
+  };
+
+  useEffect(() => {
+    let active = true;
+    setIsLoading(true);
+    loadReceptionRecords()
+      .then((records) => {
+        if (!active) return;
+        setOpdPatients(records.opdPatients);
+        setAdmissions(records.admissions);
+        setDischarges(records.discharges);
+      })
+      .catch((error: unknown) => {
+        if (active) setMessage(error instanceof Error ? error.message : "Unable to load hospital records.");
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
 
   const opdSearchResults = useMemo(() => {
     const query = opdSearch.trim().toLowerCase();
@@ -713,72 +676,93 @@ export default function ReceptionDesk() {
     [bills],
   );
 
-  function registerOpdPatient(event: FormEvent<HTMLFormElement>) {
+  async function registerOpdPatient(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const patientDetails = readPatientDetails(form);
-
     if (!patientDetails) {
       setMessage("Complete the required patient details to continue.");
       return;
     }
-
-    const patient: OpdPatient = {
-      id: `OPD-${nextOpdNumber}`,
-      ...patientDetails,
-    };
-    setOpdPatients((current) => [patient, ...current]);
-    setNextOpdNumber((current) => current + 1);
-    setMessage(`${patient.name} was registered for OPD as ${patient.id}.`);
-    form.reset();
+    setMessage("Saving OPD registration…");
+    try {
+      const result = await saveOpdPatient(patientDetails);
+      await refreshRecords();
+      setMessage(`${String(result.full_name)} registered successfully. Patient No: ${String(result.patient_number)} · OPD No: ${String(result.opd_number)}`);
+      form.reset();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to save OPD registration.");
+    }
   }
 
-  function registerIpdPatient(event: FormEvent<HTMLFormElement>) {
+  async function registerIpdPatient(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const patientDetails = readIpdRegistrationDetails(form);
-
-    if (!patientDetails) {
+    const details = readIpdRegistrationDetails(form);
+    if (!details) {
       setMessage("Complete the required patient details to continue.");
       return;
     }
-
-    const admission: Admission = {
-      id: `IPD-${nextIpdNumber}`,
-      ...patientDetails,
-      source: emergencyDirectIpd ? "Emergency" : "Direct",
-      admittedAt: `${patientDetails.admissionDate} ${patientDetails.admissionTime}`,
-    };
-    setAdmissions((current) => [admission, ...current]);
-    setNextIpdNumber((current) => current + 1);
-    setMessage(`${admission.name} was registered for IPD as ${admission.id}.`);
-    setEmergencyDirectIpd(false);
-    form.reset();
+    setMessage("Saving IPD admission…");
+    try {
+      const result = await saveDirectIpdPatient({
+        name: details.name, age: details.age, gender: details.gender,
+        address: details.address, phone: details.phone,
+        admissionDate: details.admissionDate ?? "", admissionTime: details.admissionTime ?? "",
+        referringDoctor: details.referringDoctor ?? "", ward: details.ward ?? "",
+        bedNo: details.bedNo ?? "", attenderName: details.attenderName ?? "",
+        attenderRelation: details.attenderRelation ?? "", attenderMobile: details.attenderMobile ?? "",
+        attenderAddress: details.attenderAddress ?? "", emergency: emergencyDirectIpd,
+      });
+      await refreshRecords();
+      setMessage(`${String(result.full_name)} admitted successfully. Patient No: ${String(result.patient_number)} · IP No: ${String(result.ip_number)}`);
+      setEmergencyDirectIpd(false);
+      form.reset();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to save IPD admission.");
+    }
   }
 
-  function admitFromOpd(patient: OpdPatient) {
-    const { id: opdId, ...patientDetails } = patient;
-    const admission: Admission = {
-      id: `IPD-${nextIpdNumber}`,
-      opdId,
-      ...patientDetails,
-      source: "OPD",
-      admittedAt: "Just now",
-    };
-    setAdmissions((current) => [admission, ...current]);
-    setNextIpdNumber((current) => current + 1);
-    setMessage(`${patient.name} was admitted from OPD.`);
+  async function admitFromOpd(patient: OpdPatient) {
+    const now = new Date();
+    const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    const attenderName = window.prompt("Attender name:", patient.name);
+    if (attenderName === null || !attenderName.trim()) return;
+    const attenderRelation = window.prompt("Attender relation:", "Self");
+    if (attenderRelation === null || !attenderRelation.trim()) return;
+    const attenderMobile = window.prompt("Attender mobile number:", patient.phone);
+    if (attenderMobile === null || !attenderMobile.trim()) return;
+    const attenderAddress = window.prompt("Attender address:", patient.address);
+    if (attenderAddress === null || !attenderAddress.trim()) return;
+    const ward = window.prompt("Ward name (optional):", "");
+    if (ward === null) return;
+    const bedNo = window.prompt("Bed number (optional):", "");
+    if (bedNo === null) return;
+    setMessage("Saving IPD admission from OPD…");
+    try {
+      const result = await saveOpdAdmission({
+        patientId: patient.patientId, visitId: patient.visitId,
+        admissionDate: date, admissionTime: time, referringDoctor: "",
+        ward, bedNo, attenderName, attenderRelation, attenderMobile, attenderAddress,
+      });
+      await refreshRecords();
+      setMessage(`${patient.name} admitted successfully. IP No: ${String(result.ip_number)}`);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to admit this OPD patient.");
+    }
   }
 
-  function dischargePatient(admission: Admission) {
-    setAdmissions((current) =>
-      current.filter((patient) => patient.id !== admission.id),
-    );
-    setDischarges((current) => [
-      { ...admission, dischargedAt: "Just now" },
-      ...current,
-    ]);
-    setMessage(`${admission.name} was moved to discharge history.`);
+  async function dischargePatient(admission: Admission) {
+    if (!window.confirm(`Discharge ${admission.name} (${admission.id})?`)) return;
+    setMessage("Saving discharge…");
+    try {
+      await saveDischargeAdmission(admission.admissionId);
+      await refreshRecords();
+      setMessage(`${admission.name} was discharged successfully.`);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to discharge this patient.");
+    }
   }
 
   function createBill(
@@ -845,7 +829,7 @@ export default function ReceptionDesk() {
           <h1>Patient reception</h1>
           <p>Register and find patients, manage admissions, and create bills.</p>
         </div>
-        <span className={styles.previewLabel}>SESSION PREVIEW</span>
+        <span className={styles.previewLabel}>{isLoading ? "LOADING RECORDS" : "LIVE RECORDS"}</span>
       </header>
 
       <div className={styles.workflowTabs} role="group" aria-label="Patient workflow">
@@ -1143,7 +1127,7 @@ export default function ReceptionDesk() {
       )}
 
       <p className={styles.previewNote}>
-        Preview data only. Changes reset when this page is refreshed.
+        Patient registration, OPD visits, IPD admissions and discharge history are saved in Supabase. Billing and advance panels are still preview-only and will be connected in the billing phase.
       </p>
     </div>
   );
