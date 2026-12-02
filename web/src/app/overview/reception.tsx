@@ -94,7 +94,7 @@ function readPatientDetails(form: HTMLFormElement): PatientDetails | null {
 
 function readIpdRegistrationDetails(
   form: HTMLFormElement,
-): Omit<Admission, "id" | "source" | "admittedAt"> | null {
+): Omit<Admission, "id" | "admissionId" | "patientId" | "source" | "admittedAt"> | null {
   const formData = new FormData(form);
   const prefix = String(formData.get("prefix") ?? "").trim();
   const fullName = String(formData.get("fullName") ?? "").trim();
