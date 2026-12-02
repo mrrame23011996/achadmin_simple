@@ -156,10 +156,6 @@ function getTodayDateValue() {
   return new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
 }
 
-function getCurrentMonthValue() {
-  return getTodayDateValue().slice(0, 7);
-}
-
 export default function EmployeeManagement() {
   const [activeSection, setActiveSection] = useState<EmployeeSection>("directory");
   const [employees, setEmployees] = useState(initialEmployees);
