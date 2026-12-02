@@ -124,6 +124,8 @@ const receptionMocks = vi.hoisted(() => {
   return { state, reset, loadReceptionRecords, registerOpdPatient, registerDirectIpdPatient, admitExistingOpdPatient, dischargeAdmission };
 });
 
+type TestStaffMember = { id: string; name: string; role: string };
+
 type TestEmployee = {
   id: string; employeeNumber: string; name: string; role: string; department: string;
   shiftId: string | null; email: string; phone: string; monthlySalary: number; active: boolean;
@@ -143,7 +145,7 @@ const operationsMocks = vi.hoisted(() => ({
   createSupply: vi.fn(async () => undefined),
   restockInventory: vi.fn(async () => undefined),
   decideSupplyRequest: vi.fn(async () => undefined),
-  loadEscalationWorkspace: vi.fn(async () => ({ escalations: [], staffDirectory: [] })),
+  loadEscalationWorkspace: vi.fn(async () => ({ escalations: [] as Array<Record<string, unknown>>, staffDirectory: [] as TestStaffMember[] })),
   createEscalation: vi.fn(async () => undefined),
   assignEscalation: vi.fn(async () => undefined),
   toggleEscalationCompletion: vi.fn(async () => undefined),
