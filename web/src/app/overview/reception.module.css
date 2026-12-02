@@ -680,3 +680,168 @@
 }
 
 
+
+
+/* Mobile-first admission cards replace the cramped seven-column table. */
+.admissionCards {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.admissionCard {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--muted-blue);
+  border-radius: 16px;
+  background: var(--dark-blue);
+  box-shadow: 0 8px 22px rgb(0 0 0 / 10%);
+}
+
+.admissionCardHeader,
+.admissionCardBillingTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admissionCardEyebrow {
+  color: var(--teal);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .12em;
+}
+
+.admissionCardHeader h3 {
+  margin: 5px 0 3px;
+  color: var(--foreground, #e6eef7);
+  font-size: 18px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.admissionCardHeader p {
+  margin: 0;
+  color: var(--blue-grey);
+  font-size: 13px;
+}
+
+.admissionId {
+  flex: 0 0 auto;
+  max-width: 42%;
+  padding: 7px 9px;
+  border: 1px solid var(--muted-blue);
+  border-radius: 8px;
+  color: var(--teal);
+  font-size: 12px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.admissionDetails {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 17px;
+  padding: 14px 0;
+  border-top: 1px solid var(--muted-blue);
+  border-bottom: 1px solid var(--muted-blue);
+}
+
+.admissionDetails > div {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.admissionDetails span,
+.admissionBillingTotals > span {
+  color: var(--blue-grey);
+  font-size: 11px;
+}
+
+.admissionDetails strong {
+  color: var(--foreground, #e6eef7);
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.admissionCardBilling {
+  margin-top: 15px;
+}
+
+.admissionCardBillingTop strong {
+  color: var(--foreground, #e6eef7);
+  font-size: 14px;
+}
+
+.admissionCardBillingTop > span {
+  color: var(--blue-grey);
+  font-size: 12px;
+}
+
+.admissionBillingTotals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin: 10px 0;
+}
+
+.admissionBillingTotals > span {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 9px 7px;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 4%);
+  overflow-wrap: anywhere;
+}
+
+.admissionBillingTotals strong {
+  color: var(--foreground, #e6eef7);
+  font-size: 12px;
+}
+
+.admissionCardActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 16px;
+}
+
+.admissionActionButton,
+.admissionDischargeButton {
+  min-height: 42px;
+  padding: 9px 10px;
+  border: 1px solid var(--muted-blue);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--foreground, #e6eef7);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.admissionDischargeButton {
+  grid-column: 1 / -1;
+  border-color: rgb(235 111 111 / 35%);
+  background: rgb(235 111 111 / 8%);
+  color: #ffaaaa;
+}
+
+@media (min-width: 760px) {
+  .admissionCards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+@media (max-width: 380px) {
+  .admissionCard { padding: 14px; }
+  .admissionBillingTotals { grid-template-columns: 1fr; }
+  .admissionBillingTotals > span { grid-template-columns: 1fr auto; align-items: center; }
+}
