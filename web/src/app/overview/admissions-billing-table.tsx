@@ -223,70 +223,57 @@ export default function AdmissionsBillingTable({ admissions, onRefresh, onDischa
     <div className={styles.admissionsBilling}>
       {message && <p className={styles.actionMessage} role="status">{message}</p>}
       {loading && <p className={styles.emptyState}>Loading bills and payments…</p>}
-      <div className={styles.admissionsTableWrap}>
-        <table className={styles.admissionsTable}>
-          <thead>
-            <tr>
-              <th>Reg No./IP NO.</th>
-              <th>Patient info</th>
-              <th>Ward/Bed</th>
-              <th>DOA</th>
-              <th>Mobile no.</th>
-              <th>Bills</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {admissions.map((admission) => {
-              const patientBills = billCountByAdmission.get(admission.admissionId) ?? [];
-              const totalBilled = patientBills.reduce((sum, bill) => sum + bill.total_amount, 0);
-              const admissionPayments = payments.filter((payment) => payment.admission_id === admission.admissionId);
-              const totalPaid = admissionPayments.reduce((sum, payment) => sum + payment.amount, 0);
-              const balance = totalBilled - totalPaid;
-              return (
-                <tr key={admission.admissionId}>
-                  <td><strong>{admission.patientNumber ? `${admission.patientNumber} / ` : ""}{admission.id}</strong></td>
-                  <td>
-                    <strong>{admission.name}</strong>
-                    <small>{admission.age} years · {admission.gender}</small>
-                  </td>
-                  <td>{admission.ward || "—"}{admission.bedNo ? ` / ${admission.bedNo}` : ""}</td>
-                  <td>{dateTime(admission.admittedAt)}</td>
-                  <td>{admission.phone || "—"}</td>
-                  <td>
-                    <div className={styles.admissionBillCell}>
-                      <strong>{patientBills.length} bill{patientBills.length === 1 ? "" : "s"}</strong>
-                      <small>{money(totalBilled)} billed</small>
-                      <small>{money(totalPaid)} received</small>
-                      <small>{balance >= 0 ? `${money(balance)} balance` : `${money(Math.abs(balance))} credit`}</small>
-                      {patientBills.map((bill) => (
-                        <div className={styles.admissionBillItem} key={bill.id}>
-                          <span>{bill.bill_number} · {money(bill.total_amount)}</span>
-                          <small>{bill.status.replace("_", " ")}</small>
-                          <button className={styles.textButton} type="button" onClick={() => setDialog({ type: "payment", admission, bill })}>Receive payment</button>
-                        </div>
-                      ))}
-                      <button className={styles.textButton} type="button" onClick={() => setDialog({ type: "bill", admission })}>+ Add bill</button>
-                    </div>
-                  </td>
-                  <td>
-                    <div className={styles.admissionActions}>
-                      <button className={styles.iconAction} type="button" aria-label={`Edit ${admission.name}`} title="Edit patient" onClick={() => setDialog({ type: "edit", admission })}>
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
-                      </button>
-                      <button className={styles.iconAction} type="button" aria-label={`Add advance for ${admission.name}`} title="Add advance" onClick={() => setDialog({ type: "advance", admission })}>
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-                      </button>
-                      <button className={styles.textButton} type="button" onClick={() => onDischarge(admission)}>Discharge</button>
-
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-            {!admissions.length && <tr><td colSpan={7} className={styles.emptyState}>No current admissions.</td></tr>}
-          </tbody>
-        </table>
+      <div className={styles.admissionCards}>
+        {admissions.map((admission) => {
+          const patientBills = billCountByAdmission.get(admission.admissionId) ?? [];
+          const totalBilled = patientBills.reduce((sum, bill) => sum + bill.total_amount, 0);
+          const admissionPayments = payments.filter((payment) => payment.admission_id === admission.admissionId);
+          const totalPaid = admissionPayments.reduce((sum, payment) => sum + payment.amount, 0);
+          const balance = totalBilled - totalPaid;
+          return (
+            <article className={styles.admissionCard} key={admission.admissionId} aria-label={`Admission for ${admission.name}`}>
+              <div className={styles.admissionCardHeader}>
+                <div>
+                  <span className={styles.admissionCardEyebrow}>PATIENT</span>
+                  <h3>{admission.name}</h3>
+                  <p>{admission.age} years · {admission.gender}</p>
+                </div>
+                <span className={styles.admissionId}>{admission.id}</span>
+              </div>
+              <div className={styles.admissionDetails}>
+                <div><span>Registration no.</span><strong>{admission.patientNumber || "—"}</strong></div>
+                <div><span>Ward / Bed</span><strong>{[admission.ward, admission.bedNo].filter(Boolean).join(" / ") || "Not assigned"}</strong></div>
+                <div><span>Admitted on</span><strong>{dateTime(admission.admittedAt)}</strong></div>
+                <div><span>Mobile</span><strong>{admission.phone || "Not provided"}</strong></div>
+              </div>
+              <section className={styles.admissionCardBilling} aria-label="Billing summary">
+                <div className={styles.admissionCardBillingTop}>
+                  <strong>Billing</strong>
+                  <span>{patientBills.length} bill{patientBills.length === 1 ? "" : "s"}</span>
+                </div>
+                <div className={styles.admissionBillingTotals}>
+                  <span>Billed <strong>{money(totalBilled)}</strong></span>
+                  <span>Received <strong>{money(totalPaid)}</strong></span>
+                  <span>Balance <strong>{balance >= 0 ? money(balance) : `${money(Math.abs(balance))} credit`}</strong></span>
+                </div>
+                {patientBills.map((bill) => (
+                  <div className={styles.admissionBillItem} key={bill.id}>
+                    <span>{bill.bill_number} · {money(bill.total_amount)}</span>
+                    <small>{bill.status.replace("_", " ")}</small>
+                    <button className={styles.textButton} type="button" onClick={() => setDialog({ type: "payment", admission, bill })}>Receive payment</button>
+                  </div>
+                ))}
+                <button className={styles.textButton} type="button" onClick={() => setDialog({ type: "bill", admission })}>+ Add bill</button>
+              </section>
+              <div className={styles.admissionCardActions}>
+                <button className={styles.admissionActionButton} type="button" onClick={() => setDialog({ type: "edit", admission })}>Edit patient</button>
+                <button className={styles.admissionActionButton} type="button" onClick={() => setDialog({ type: "advance", admission })}>Add advance</button>
+                <button className={styles.admissionDischargeButton} type="button" onClick={() => onDischarge(admission)}>Discharge</button>
+              </div>
+            </article>
+          );
+        })}
+        {!admissions.length && <p className={styles.emptyState}>No current admissions.</p>}
       </div>
       {payments.length > 0 && (
         <section className={styles.paymentHistory}>
