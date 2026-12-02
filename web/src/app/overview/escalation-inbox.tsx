@@ -155,7 +155,7 @@ export default function EscalationInbox() {
     try {
       await assignEscalation(escalation.id,assignee.id);
       setEscalations((current)=>current.map((item)=>item.id===escalation.id?{...item,assignedStaffId:assignee.id}:item));
-      setMessage(`${assignee.name} was assigned ${escalation.id}.`);
+      setMessage(`${assignee.name} was assigned ${escalation.number}.`);
     } catch(error){setMessage(error instanceof Error?error.message:"Unable to assign escalation.");}
   }
 
@@ -164,7 +164,7 @@ export default function EscalationInbox() {
       await toggleEscalationCompletion({id:escalation.id,status:escalation.status,statusBeforeCompletion:escalation.statusBeforeCompletion});
       const nextStatus=escalation.status==="Completed"?(escalation.statusBeforeCompletion??"Due"):"Completed";
       setEscalations((current)=>current.map((item)=>item.id===escalation.id?{...item,status:nextStatus,statusBeforeCompletion:nextStatus==="Completed"?(escalation.status as Exclude<ResolutionStatus,"Completed">):undefined}:item));
-      setMessage(`${escalation.id} marked ${nextStatus.toLowerCase()}.`);
+      setMessage(`${escalation.number} marked ${nextStatus.toLowerCase()}.`);
     } catch(error){setMessage(error instanceof Error?error.message:"Unable to update escalation status.");}
   }
 
