@@ -936,10 +936,8 @@
 @page opdA5 { size: A5 landscape; margin: 8mm; }
 
 @media print {
-  body * { visibility: hidden !important; }
-  body:has(.printDocument[data-print-page="ipd"]) * { visibility: hidden !important; }
-  body:has(.printDocument[data-print-page="opd"]) * { visibility: hidden !important; }
-  body:has(.printDocument) .ipdRegistrationPrint { display: none !important; }
+  .reception * { visibility: hidden !important; }
+  .reception:has(.printDocument) .ipdRegistrationPrint { display: none !important; }
   .printDocument { display: block !important; position: absolute; inset: 0 auto auto 0; width: 100%; padding: 0; background: #fff !important; color: #111 !important; font-family: Arial, sans-serif; }
   .printDocument, .printDocument * { visibility: visible !important; }
   .printDocument[data-print-page="ipd"] { page: ipdA4; }
