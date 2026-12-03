@@ -183,6 +183,7 @@ const billingMocks = vi.hoisted(() => ({
 vi.mock("@/lib/hospital/billing", () => billingMocks);
 
 vi.mock("@/lib/hospital/reception", () => ({
+  loadIpdMasterOptions: vi.fn(async () => ({ wards: [], beds: [] })),
   loadReceptionRecords: receptionMocks.loadReceptionRecords,
   registerOpdPatient: receptionMocks.registerOpdPatient,
   registerDirectIpdPatient: receptionMocks.registerDirectIpdPatient,
