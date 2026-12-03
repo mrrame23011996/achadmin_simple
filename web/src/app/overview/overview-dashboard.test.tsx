@@ -9,10 +9,8 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import OverviewDashboard, { getTimeGreeting } from "./overview-dashboard";
 
-const { replace, refresh, signOut } = vi.hoisted(() => ({
-  replace: vi.fn(),
-  refresh: vi.fn(),
-  signOut: vi.fn(),
+const { replace, refresh, signOut, getUser, from } = vi.hoisted(() => ({
+  replace: vi.fn(), refresh: vi.fn(), signOut: vi.fn(), getUser: vi.fn(), from: vi.fn(),
 }));
 
 type MockReceptionRecord = {
@@ -173,7 +171,8 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/lib/supabase/browser", () => ({
   createClient: () => ({
-    auth: { signOut },
+    auth: { signOut, getUser },
+    from,
     functions: { invoke: vi.fn(async () => ({ data: { users: [] }, error: null })) },
   }),
 }));
@@ -207,6 +206,10 @@ afterEach(() => {
   replace.mockReset();
   refresh.mockReset();
   signOut.mockReset();
+  getUser.mockReset();
+  from.mockReset();
+  getUser.mockResolvedValue({ data: { user: { id: "owner-id" } }, error: null });
+  from.mockReturnValue({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { role: "owner", is_active: true, web_access_enabled: true }, error: null }) }) }) });
   receptionMocks.reset();
   receptionMocks.loadReceptionRecords.mockClear();
   receptionMocks.registerOpdPatient.mockClear();
