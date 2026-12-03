@@ -286,7 +286,7 @@ export default function OverviewDashboard() {
           <button
             className={`${styles.navItem} ${activeTab === "requests" ? styles.activeNavItem : ""}`}
             type="button"
-            aria-pressed={activeTab === "escalations"}
+            aria-pressed={activeTab === "requests"}
             onClick={() => setActiveTab("requests")}
           >
             <span className={styles.navIcon}><Icon name="escalations" /></span>
