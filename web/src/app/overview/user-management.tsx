@@ -182,6 +182,17 @@ export default function UserManagement() {
     } finally { setReviewBusyId(null); }
   }
 
+  async function saveLegacyEmployeeLink(user: StaffUser) {
+    const employeeId = employeeDrafts[user.user_id] ?? "";
+    if (!employeeId || user.employee_id) return;
+    setIsSaving(true); setError(""); setNotice("");
+    try {
+      const result = await invokeManager({ action: "link_employee", userId: user.user_id, employeeId });
+      setNotice(result.message ?? "Employee record linked."); await load();
+    } catch (err) { setError(err instanceof Error ? err.message : "Unable to link employee record."); }
+    finally { setIsSaving(false); }
+  }
+
   async function saveAccess(user: StaffUser) {
     const staffAppRole=staffRoleDrafts[user.user_id]??user.staff_app_role??"general";
     const webAccessEnabled=webAccessDrafts[user.user_id]??user.web_access_enabled;
@@ -252,7 +263,7 @@ export default function UserManagement() {
                     <label className={styles.toggle}><input type="checkbox" disabled={isOwner} checked={activeDrafts[user.user_id]??user.is_active} onChange={(event)=>setActiveDrafts((current)=>({...current,[user.user_id]:event.target.checked}))}/> Account active</label>
                     <label className={styles.toggle}><input type="checkbox" disabled={isOwner} checked={webAccessDrafts[user.user_id]??user.web_access_enabled} onChange={(event)=>setWebAccessDrafts((current)=>({...current,[user.user_id]:event.target.checked}))}/> Web App access</label>
                     {(webAccessDrafts[user.user_id]??user.web_access_enabled)&&<label>Web App role<select disabled={isOwner} value={webRoleDrafts[user.user_id]??(user.role as StaffRole)} onChange={(event)=>setWebRoleDrafts((current)=>({...current,[user.user_id]:event.target.value as StaffRole}))}>{roleOptions.map((option)=><option key={option.value} value={option.value}>{option.label}</option>)}</select></label>}
-                    <div><small>Employee: {employeeOptions.find((item)=>item.id===user.employee_id)?.full_name??"Legacy account — employee link required"}</small></div>
+                    {user.employee_id ? <div><small>Employee: {employeeOptions.find((item)=>item.id===user.employee_id)?.full_name ?? "Linked employee"}</small></div> : <label>Link existing account to employee<select value={employeeDrafts[user.user_id] ?? ""} onChange={(event)=>setEmployeeDrafts((current)=>({...current,[user.user_id]:event.target.value}))}><option value="">Select employee</option>{employeeOptions.map((employee)=><option key={employee.id} value={employee.id}>{employee.employee_number} · {employee.full_name}</option>)}</select><button className={styles.secondaryButton} type="button" disabled={isSaving || !employeeDrafts[user.user_id]} onClick={()=>void saveLegacyEmployeeLink(user)}>Link employee record</button></label>}
                     <div className={styles.actions}>
                       {!isOwner&&<button className={styles.secondaryButton} disabled={isSaving||((staffRoleDrafts[user.user_id]??user.staff_app_role??"general")===(user.staff_app_role??"general")&&(webAccessDrafts[user.user_id]??user.web_access_enabled)===user.web_access_enabled&&(webRoleDrafts[user.user_id]??user.role)===user.role&&(activeDrafts[user.user_id]??user.is_active)===user.is_active)} type="button" onClick={()=>void saveAccess(user)}>Save access settings</button>}
                       {!isOwner&&<button className={styles.textButton} disabled={isSaving} type="button" onClick={()=>{setResetUserId(resetUserId===user.user_id?null:user.user_id);setError("");}}>Reset password</button>}
