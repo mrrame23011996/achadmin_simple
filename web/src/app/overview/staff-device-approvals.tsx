@@ -33,7 +33,10 @@ export default function StaffDeviceApprovals() {
     setLoading(false);
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void load(); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [load]);
 
   async function decide(device: Device, decision: "approve" | "reject" | "revoke") {
     setBusyId(device.id);
