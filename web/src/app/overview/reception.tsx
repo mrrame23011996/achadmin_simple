@@ -393,6 +393,7 @@ export default function ReceptionDesk() {
   const [emergencyDirectIpd, setEmergencyDirectIpd] = useState(false);
   const [ipdWards, setIpdWards] = useState<IpdWardOption[]>([]);
   const [ipdBeds, setIpdBeds] = useState<IpdBedOption[]>([]);
+  const [ipdFormVersion, setIpdFormVersion] = useState(0);
   const [message, setMessage] = useState("");
   const refreshRecords = async () => {
     const [records, masterOptions] = await Promise.all([loadReceptionRecords(), loadIpdMasterOptions()]);
@@ -483,6 +484,7 @@ export default function ReceptionDesk() {
       await refreshRecords();
       setMessage(`${String(result.full_name)} admitted successfully. Patient No: ${String(result.patient_number)} · IP No: ${String(result.ip_number)}`);
       setEmergencyDirectIpd(false);
+      setIpdFormVersion((version) => version + 1);
       form.reset();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Unable to save IPD admission.");
@@ -501,9 +503,12 @@ export default function ReceptionDesk() {
     if (attenderMobile === null || !attenderMobile.trim()) return;
     const attenderAddress = window.prompt("Attender address:", patient.address);
     if (attenderAddress === null || !attenderAddress.trim()) return;
-    const ward = window.prompt("Ward name (optional):", "");
+    const wardChoices = ipdWards.map((item) => item.name).join(", ");
+    const ward = window.prompt(`Ward name (optional). Active wards: ${wardChoices || "none configured"}`, "");
     if (ward === null) return;
-    const bedNo = window.prompt("Bed number (optional):", "");
+    const selectedWard = ipdWards.find((item) => item.name.toLowerCase() === ward.trim().toLowerCase());
+    const bedChoices = ipdBeds.filter((item) => item.wardId === selectedWard?.id).map((item) => item.bedNumber).join(", ");
+    const bedNo = window.prompt(`Bed number (optional). Available beds: ${bedChoices || "none available"}`, "");
     if (bedNo === null) return;
     setMessage("Saving IPD admission from OPD…");
     try {
@@ -659,6 +664,7 @@ export default function ReceptionDesk() {
                   Register a direct inpatient admission. Admit existing OPD patients from OPD search.
                 </p>
                 <IpdRegistrationForm
+                  key={ipdFormVersion}
                   wards={ipdWards}
                   beds={ipdBeds}
                   emergency={emergencyDirectIpd}
