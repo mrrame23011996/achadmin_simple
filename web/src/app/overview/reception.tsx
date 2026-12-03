@@ -177,7 +177,7 @@ function PatientRegistrationForm({
         </label>
         <label className={styles.field}>
           <span>Gender</span>
-          <select defaultValue={patient?.gender ?? ""} name="gender" disabled={Boolean(patient)} required>
+          <select defaultValue={patient?.gender ?? ""} name="gender" required>
             <option disabled value="">
               Select gender
             </option>
