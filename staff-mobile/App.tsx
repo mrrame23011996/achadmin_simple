@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, ActivityIndicator } from "react-native";
+import { AppState, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, ActivityIndicator } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import StaffWorkflows from "./src/components/StaffWorkflows";
 import { createClient, type SupabaseClient, type Session } from "@supabase/supabase-js";
@@ -93,7 +93,17 @@ export default function App() {
         setProfile(null); setAccessState("signed_out"); setChecking(false);
       }
     });
-    return () => { alive = false; listener.subscription.unsubscribe(); };
+    const appStateSubscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") {
+        void supabase.auth.getSession().then(({ data }) => {
+          if (alive && data.session) {
+            setSession(data.session);
+            void checkStaffAccess(data.session);
+          }
+        });
+      }
+    });
+    return () => { alive = false; listener.subscription.unsubscribe(); appStateSubscription.remove(); };
   }, []);
 
   async function signIn() {
