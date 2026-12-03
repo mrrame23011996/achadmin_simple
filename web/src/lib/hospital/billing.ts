@@ -129,8 +129,9 @@ export async function loadIpdChargeOptions(admissionId: string): Promise<IpdChar
   const latestByTariff = new Map<string, IpdChargeOptions["services"][number]>();
   for (const row of serviceRows) {
     const service = Array.isArray(row.hospital_services) ? row.hospital_services[0] : row.hospital_services;
-    if (!service || latestByTariff.has(row.id)) continue;
-    latestByTariff.set(row.id, {
+    const tariffKey = `${row.service_id}:${row.tariff_name.toLowerCase()}`;
+    if (!service || latestByTariff.has(tariffKey)) continue;
+    latestByTariff.set(tariffKey, {
       id: row.id, name: service.name, tariffName: row.tariff_name,
       amount: Number(row.amount), effectiveFrom: row.effective_from,
     });
