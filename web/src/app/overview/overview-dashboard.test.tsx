@@ -174,6 +174,7 @@ vi.mock("@/lib/supabase/browser", () => ({
 
 const billingMocks = vi.hoisted(() => ({
   loadAdmissionBilling: vi.fn(async () => ({ bills: [], payments: [] })),
+  loadIpdChargeOptions: vi.fn(async () => ({ bed: null, billableDays: 1, doctors: [], services: [], referringDoctor: null })),
   createAdmissionBill: vi.fn(async () => ({ bill_number: "BILL-2026-000001" })),
   recordAdmissionPayment: vi.fn(async () => ({ receipt_number: "RCPT-2026-000001" })),
   updateAdmissionPatient: vi.fn(async () => undefined),
@@ -201,6 +202,7 @@ afterEach(() => {
   receptionMocks.admitExistingOpdPatient.mockClear();
   receptionMocks.dischargeAdmission.mockClear();
   billingMocks.loadAdmissionBilling.mockClear();
+  billingMocks.loadIpdChargeOptions.mockClear();
   billingMocks.createAdmissionBill.mockClear();
   billingMocks.recordAdmissionPayment.mockClear();
   billingMocks.updateAdmissionPatient.mockClear();
@@ -426,7 +428,7 @@ describe("hospital overview without seeded demo data", () => {
     fireEvent.change(within(billDialog).getByLabelText("Rate (₹)"), { target: { value: "850" } });
     fireEvent.click(within(billDialog).getByRole("button", { name: "Create bill" }));
     await waitFor(() => expect(billingMocks.createAdmissionBill).toHaveBeenCalledWith(
-      expect.objectContaining({ patientId: "patient-2", admissionId: "admission-1", serviceName: "Room charge", quantity: 1, unitPrice: 850, discount: 0, tax: 0 }),
+      expect.objectContaining({ patientId: "patient-2", admissionId: "admission-1", items: [{ serviceName: "Room charge", description: "", quantity: 1, unitPrice: 850 }], discount: 0, tax: 0 }),
     ));
 
     fireEvent.click(screen.getByRole("button", { name: "Add advance for Mr Test Billing Patient" }));
