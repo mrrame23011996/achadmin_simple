@@ -429,7 +429,10 @@ export default function OverviewDashboard() {
         <div hidden={activeTab !== "master"}>
           <HospitalMaster />
         </div>
-        <div hidden={activeTab !== "accounts"}>\n          <Accounts />\n        </div>\n        <div hidden={activeTab !== "user-management"}>
+        <div hidden={activeTab !== "accounts"}>
+          <Accounts />
+        </div>
+        <div hidden={activeTab !== "user-management"}>
           <UserManagement />
         </div>
       </main>
