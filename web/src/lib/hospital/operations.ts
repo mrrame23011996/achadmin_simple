@@ -15,8 +15,8 @@ type SupplyRequestRow = { id: string; request_number: string; employee_name: str
 type EscalationRow = { id: string; escalation_number: string; origin: string; title: string; description: string; department_name: string; location: string; reported_by_name: string; reported_at: string; due_at: string; seriousness: string; status: string; status_before_completion: string | null; assigned_employee_id: string | null };
 
 type HospitalInfoRow = { id:string; hospital_name:string; registration_number:string|null; address:string|null; phone:string|null; email:string|null; website:string|null };
-type MasterWardRow = { id:string; name:string; code:string; ward_type:string; floor:string|null; is_active:boolean };
-type MasterBedRow = { id:string; ward_id:string; bed_number:string; bed_type:string; daily_tariff:number; is_available:boolean; is_active:boolean };
+type MasterWardRow = { id:string; name:string; code:string|null; ward_type:string|null; floor:string|null; is_active:boolean };
+type MasterBedRow = { id:string; ward_id:string; bed_number:string; bed_type:string|null; daily_tariff:number; status:string; is_active:boolean };
 type MasterDoctorRow = { id:string; name:string; registration_number:string|null; specialization:string; qualification:string|null; phone:string|null; email:string|null; consultation_fee:number; is_active:boolean };
 type MasterServiceRow = { id:string; code:string; name:string; category:string; description:string|null; is_active:boolean };
 type MasterTariffRow = { id:string; service_id:string; tariff_name:string; amount:number; effective_from:string; is_active:boolean };
@@ -240,8 +240,8 @@ export async function loadHospitalMaster() {
   const client = db();
   const [info, wards, beds, doctors, services, tariffs] = await Promise.all([
     client.from("hospital_info").select("id,hospital_name,registration_number,address,phone,email,website").limit(1).maybeSingle(),
-    client.from("hospital_wards").select("id,name,code,ward_type,floor,is_active").order("name"),
-    client.from("hospital_beds").select("id,ward_id,bed_number,bed_type,daily_tariff,is_available,is_active").order("bed_number"),
+    client.from("wards").select("id,name,code,ward_type,floor,is_active").order("name"),
+    client.from("beds").select("id,ward_id,bed_number,bed_type,daily_tariff,status,is_active").order("bed_number"),
     client.from("hospital_doctors").select("id,name,registration_number,specialization,qualification,phone,email,consultation_fee,is_active").order("name"),
     client.from("hospital_services").select("id,code,name,category,description,is_active").order("name"),
     client.from("hospital_service_tariffs").select("id,service_id,tariff_name,amount,effective_from,is_active").order("effective_from", { ascending: false }),
@@ -254,11 +254,11 @@ export async function loadHospitalMaster() {
       address:hospitalInfo.address ?? "", phone:hospitalInfo.phone ?? "", email:hospitalInfo.email ?? "", website:hospitalInfo.website ?? "",
     } : null,
     wards: ((wards.data ?? []) as MasterWardRow[]).map((row) => ({
-      id:row.id, name:row.name, code:row.code, wardType:row.ward_type, floor:row.floor ?? "", active:row.is_active,
+      id:row.id, name:row.name, code:row.code ?? "", wardType:row.ward_type ?? "General", floor:row.floor ?? "", active:row.is_active,
     })),
     beds: ((beds.data ?? []) as MasterBedRow[]).map((row) => ({
-      id:row.id, wardId:row.ward_id, bedNumber:row.bed_number, bedType:row.bed_type,
-      dailyTariff:Number(row.daily_tariff), available:row.is_available, active:row.is_active,
+      id:row.id, wardId:row.ward_id, bedNumber:row.bed_number, bedType:row.bed_type ?? "General",
+      dailyTariff:Number(row.daily_tariff), available:row.status === "available" && row.is_active, active:row.is_active,
     })),
     doctors: ((doctors.data ?? []) as MasterDoctorRow[]).map((row) => ({
       id:row.id, name:row.name, registrationNumber:row.registration_number ?? "", specialization:row.specialization,
@@ -290,21 +290,21 @@ export async function saveHospitalInfo(input:{id?:string;name:string;registratio
 }
 
 export async function createHospitalWard(input:{name:string;code:string;wardType:string;floor:string}) {
-  const { error } = await db().from("hospital_wards").insert({
+  const { error } = await db().from("wards").insert({
     name:input.name, code:input.code, ward_type:input.wardType, floor:input.floor || null,
   });
   throwIfError(error);
 }
 
 export async function setHospitalWardActive(id:string,active:boolean) {
-  const { error } = await db().from("hospital_wards").update({is_active:active,updated_at:new Date().toISOString()}).eq("id",id);
+  const { error } = await db().from("wards").update({is_active:active,updated_at:new Date().toISOString()}).eq("id",id);
   throwIfError(error);
 }
 
 export async function createHospitalBed(input:{wardId:string;bedNumber:string;bedType:string;dailyTariff:number}) {
-  const { error } = await db().from("hospital_beds").insert({
+  const { error } = await db().from("beds").insert({
     ward_id:input.wardId, bed_number:input.bedNumber, bed_type:input.bedType,
-    daily_tariff:input.dailyTariff,
+    daily_tariff:input.dailyTariff, status:"available", is_active:true,
   });
   throwIfError(error);
 }
