@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import OverviewDashboard, { getTimeGreeting } from "./overview-dashboard";
 
 const { replace, refresh, signOut, getUser, from } = vi.hoisted(() => ({
-  replace: vi.fn(), refresh: vi.fn(), signOut: vi.fn(), getUser: vi.fn(async () => ({ data: { user: { id: "owner-id" } }, error: null })), from: vi.fn(() => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { role: "owner", is_active: true, web_access_enabled: true }, error: null }) }) }) })),
+  replace: vi.fn(), refresh: vi.fn(), signOut: vi.fn(), getUser: vi.fn(async () => ({ data: { user: { id: "owner-id" } }, error: null })), from: vi.fn(() => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { role: "owner", is_active: true, web_access_enabled: true }, error: null }), order: async () => ({ data: [], error: null }) }) }) })),
 }));
 
 type MockReceptionRecord = {
