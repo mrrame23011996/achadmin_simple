@@ -53,6 +53,9 @@ export default function UserManagement() {
   const [geofenceNotice, setGeofenceNotice] = useState("");
   const [employeeOptions, setEmployeeOptions] = useState<EmployeeOption[]>([]);
   const [employeeDrafts, setEmployeeDrafts] = useState<Record<string, string>>({});
+  const [selfieReviews, setSelfieReviews] = useState<Array<{id:string;staff_user_id:string;employee_id:string;staff_name:string;action:string;selfie_path:string;latitude:number;longitude:number;accuracy_meters:number;distance_meters:number;requested_at:string;status:string;previewUrl?:string}>>([]);
+  const [reviewBusyId, setReviewBusyId] = useState<string | null>(null);
+  const [reviewReason, setReviewReason] = useState<Record<string,string>>({});
 
   const load = useCallback(async () => {
     setIsLoading(true);
@@ -74,10 +77,23 @@ export default function UserManagement() {
     }
   }, []);
 
+  const loadSelfieReviews = useCallback(async () => {
+    const client = createClient();
+    const { data, error: requestError } = await client.from("staff_selfie_attendance_requests")
+      .select("id,staff_user_id,employee_id,staff_name,action,selfie_path,latitude,longitude,accuracy_meters,distance_meters,requested_at,status")
+      .eq("status", "Pending").order("requested_at", { ascending: true });
+    if (requestError) { setError(requestError.message); return; }
+    const rows = await Promise.all((data ?? []).map(async (item) => {
+      const { data: signed } = await client.storage.from("staff-attendance-selfies").createSignedUrl(item.selfie_path, 300);
+      return { ...item, previewUrl: signed?.signedUrl };
+    }));
+    setSelfieReviews(rows as typeof selfieReviews);
+  }, []);
+
   useEffect(() => {
-    const timer = window.setTimeout(() => { void load(); }, 0);
+    const timer = window.setTimeout(() => { void load(); void loadSelfieReviews(); }, 0);
     return () => window.clearTimeout(timer);
-  }, [load]);
+  }, [load, loadSelfieReviews]);
 
   const filteredUsers = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -158,6 +174,20 @@ export default function UserManagement() {
         : err instanceof Error ? err.message : "Could not save the hospital location.";
       setError(message);
     } finally { setGeofenceBusy(false); }
+  }
+
+  async function reviewSelfieAttendance(id: string, decision: "approve" | "reject") {
+    setReviewBusyId(id); setError(""); setNotice("");
+    try {
+      const { error: reviewError } = await createClient().rpc("owner_review_staff_selfie_attendance", {
+        p_request_id: id, p_decision: decision, p_rejection_reason: reviewReason[id] ?? "",
+      });
+      if (reviewError) throw reviewError;
+      setNotice(decision === "approve" ? "Selfie attendance approved and added to attendance records." : "Selfie attendance rejected.");
+      await loadSelfieReviews();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to review selfie attendance.");
+    } finally { setReviewBusyId(null); }
   }
 
   async function saveEmployeeLink(user: StaffUser) {
@@ -259,6 +289,28 @@ export default function UserManagement() {
             })}
           </div>
         ) : <p className={styles.empty}>No staff accounts match your search.</p>}
+      </section>
+
+      <section className={styles.panel}>
+        <h2>Selfie attendance approvals</h2>
+        <p className={styles.panelDescription}>Review selfie fallback requests from staff whose fingerprint or face authentication was unavailable. Approval adds the punch to attendance; rejection does not.</p>
+        {selfieReviews.length === 0 ? <p className={styles.empty}>No selfie attendance requests are waiting for approval.</p> : (
+          <div className={styles.userList}>
+            {selfieReviews.map((request) => (
+              <article className={styles.userCard} key={request.id}>
+                <div className={styles.identity}>
+                  {request.previewUrl ? <img src={request.previewUrl} alt={"Selfie submitted by " + request.staff_name} style={{width:88,height:88,objectFit:"cover",borderRadius:12}} /> : <span className={styles.avatar}>?</span>}
+                  <div><strong>{request.staff_name}</strong><span>{request.action === "check_in" ? "Check-in" : "Check-out"} · {new Date(request.requested_at).toLocaleString("en-IN")}</span><small>GPS accuracy ±{Math.round(request.accuracy_meters)}m · {Math.round(request.distance_meters)}m from hospital point</small></div>
+                </div>
+                <label>Rejection reason (optional)<input value={reviewReason[request.id] ?? ""} onChange={(event) => setReviewReason((current) => ({...current,[request.id]:event.target.value}))} placeholder="Reason if rejecting" maxLength={500} /></label>
+                <div className={styles.actions}>
+                  <button className={styles.primaryButton} disabled={reviewBusyId === request.id} type="button" onClick={() => void reviewSelfieAttendance(request.id,"approve")}>Approve punch</button>
+                  <button className={styles.secondaryButton} disabled={reviewBusyId === request.id} type="button" onClick={() => void reviewSelfieAttendance(request.id,"reject")}>Reject</button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
 
       <section className={styles.panel}>
