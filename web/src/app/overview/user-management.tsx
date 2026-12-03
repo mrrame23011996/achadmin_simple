@@ -47,6 +47,9 @@ export default function UserManagement() {
   const [error, setError] = useState("");
   const [roleDrafts, setRoleDrafts] = useState<Record<string, StaffRole>>({});
   const [activeDrafts, setActiveDrafts] = useState<Record<string, boolean>>({});
+  const [geofenceBusy, setGeofenceBusy] = useState(false);
+  const [geofenceRadius, setGeofenceRadius] = useState("100");
+  const [geofenceNotice, setGeofenceNotice] = useState("");
 
   const load = useCallback(async () => {
     setIsLoading(true);
@@ -120,6 +123,33 @@ export default function UserManagement() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to update mobile approval.");
     } finally { setIsSaving(false); }
+  }
+
+  async function captureHospitalGeofence() {
+    setGeofenceBusy(true); setGeofenceNotice(""); setError("");
+    try {
+      if (!navigator.geolocation) throw new Error("This browser does not support GPS location.");
+      const radius = Number(geofenceRadius);
+      if (!Number.isInteger(radius) || radius < 25 || radius > 1000) throw new Error("Enter a radius from 25 to 1000 metres.");
+      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 25000, maximumAge: 0 });
+      });
+      if (!Number.isFinite(position.coords.accuracy) || position.coords.accuracy > 100) {
+        throw new Error("GPS accuracy is too low. Stand outdoors at the hospital and try again.");
+      }
+      const { error: saveError } = await createClient().rpc("owner_set_staff_mobile_geofence", {
+        p_latitude: position.coords.latitude,
+        p_longitude: position.coords.longitude,
+        p_radius_meters: radius,
+      });
+      if (saveError) throw saveError;
+      setGeofenceNotice(`Hospital attendance boundary saved (±${radius} metres). Staff must be inside this area to check in or out.`);
+    } catch (err) {
+      const message = err instanceof GeolocationPositionError
+        ? err.code === err.PERMISSION_DENIED ? "Allow location access in your browser settings and try again." : "Could not get a reliable GPS fix. Try outdoors at the hospital."
+        : err instanceof Error ? err.message : "Could not save the hospital location.";
+      setError(message);
+    } finally { setGeofenceBusy(false); }
   }
 
   async function saveAccess(user: StaffUser) {
@@ -208,6 +238,17 @@ export default function UserManagement() {
             })}
           </div>
         ) : <p className={styles.empty}>No staff accounts match your search.</p>}
+      </section>
+
+      <section className={styles.panel}>
+        <h2>Hospital attendance location</h2>
+        <p className={styles.panelDescription}>The owner must be physically inside the hospital when saving this location. Staff check-in and check-out will be blocked outside this GPS boundary.</p>
+        <div className={styles.formGrid}>
+          <label>Attendance radius (metres)<input type="number" min="25" max="1000" step="5" value={geofenceRadius} onChange={(event) => setGeofenceRadius(event.target.value)} /></label>
+        </div>
+        <p className={styles.helper}>Recommended starting radius: 100 metres. Stand near the main hospital entrance, enable precise location, and capture the GPS point from this device. You can update it later from inside the hospital.</p>
+        {geofenceNotice && <p className={styles.notice} role="status">{geofenceNotice}</p>}
+        <div className={styles.actions}><button className={styles.primaryButton} type="button" disabled={geofenceBusy} onClick={() => void captureHospitalGeofence()}>{geofenceBusy ? "Getting precise GPS…" : "Capture this hospital location"}</button></div>
       </section>
 
       <section className={styles.panel}>
