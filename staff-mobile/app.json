@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "Atharva Staff",
+    "slug": "atharva-staff",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "backgroundColor": "#0b1724"
+    },
+    "android": {
+      "package": "com.atharvachesthospital.staff",
+      "adaptiveIcon": {
+        "backgroundColor": "#0b1724"
+      }
+    },
+    "ios": {
+      "bundleIdentifier": "com.atharvachesthospital.staff"
+    },
+    "extra": {
+      "eas": {}
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow Atharva Staff to verify that you are at the hospital when marking attendance."
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Allow Atharva Staff to verify your identity before marking attendance."
+        }
+      ]
+    ]
+  }
+}
