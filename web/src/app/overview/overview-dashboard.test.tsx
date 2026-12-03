@@ -139,6 +139,8 @@ const operationsMocks = vi.hoisted(() => ({
   saveShift: vi.fn(async () => undefined),
   saveAttendance: vi.fn(async () => undefined),
   saveLeaveDecision: vi.fn(async () => undefined),
+  loadOvertimeRequests: vi.fn(async () => []),
+  saveOvertimeDecision: vi.fn(async () => undefined),
   setEmployeeActive: vi.fn(async () => undefined),
   createPayrollDraft: vi.fn(async () => "payroll-run-id"),
   loadFacilityWorkspace: vi.fn(async () => ({ equipment: [], supplies: [], supplyRequests: [] })),
@@ -325,13 +327,15 @@ describe("hospital overview without seeded demo data", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Shifts" }));
     expect(screen.getByText("No custom shifts have been created.")).toBeDefined();
 
-    fireEvent.click(screen.getByRole("button", { name: "Escalations" }));
+    fireEvent.click(screen.getByRole("button", { name: "Requests & Escalations" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reported Issues" }));
     expect(screen.getByText("No escalation reports match these filters.")).toBeDefined();
     expect(screen.queryByText("Oxygen outlet pressure fluctuating")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Facilities" }));
     expect(screen.getByText("No equipment matches this search.")).toBeDefined();
-    fireEvent.click(screen.getByRole("tab", { name: "Supply Requests" }));
+    fireEvent.click(screen.getByRole("button", { name: "Requests & Escalations" }));
+    fireEvent.click(screen.getByRole("button", { name: "Supply Requests" }));
     expect(screen.getByText("No supply requests to review.")).toBeDefined();
   });
 
@@ -391,7 +395,8 @@ describe("hospital overview without seeded demo data", () => {
       staffDirectory: [{ id: "employee-uuid", name: "Test Staff", role: "Nurse" }],
     });
     render(<OverviewDashboard />);
-    fireEvent.click(screen.getByRole("button", { name: "Escalations" }));
+    fireEvent.click(screen.getByRole("button", { name: "Requests & Escalations" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reported Issues" }));
     fireEvent.click(screen.getByRole("button", { name: "Assign other work" }));
     await screen.findByRole("option", { name: "Test Staff · Nurse" });
     fireEvent.change(screen.getByLabelText("Work title"), { target: { value: "Check oxygen outlet" } });
