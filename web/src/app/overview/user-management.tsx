@@ -12,6 +12,7 @@ type StaffUser = {
   role: string;
   employee_id: string | null;
   is_active: boolean;
+  mobile_access_approved: boolean;
   created_at: string;
   email: string | null;
   email_confirmed_at?: string | null;
@@ -110,6 +111,17 @@ export default function UserManagement() {
     } finally { setIsSaving(false); }
   }
 
+  async function setMobileApproval(user: StaffUser, approved: boolean) {
+    setIsSaving(true); setError(""); setNotice("");
+    try {
+      const result = await invokeManager({ action: "set_mobile_approval", userId: user.user_id, approved });
+      setNotice(result.message ?? (approved ? "Mobile access approved." : "Mobile access approval revoked."));
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to update mobile approval.");
+    } finally { setIsSaving(false); }
+  }
+
   async function saveAccess(user: StaffUser) {
     const role = roleDrafts[user.user_id] ?? (user.role as StaffRole);
     const isActive = activeDrafts[user.user_id] ?? user.is_active;
@@ -180,6 +192,7 @@ export default function UserManagement() {
                     <label className={styles.toggle}><input type="checkbox" disabled={isOwner} checked={activeDrafts[user.user_id] ?? user.is_active} onChange={(event) => setActiveDrafts((current) => ({ ...current, [user.user_id]: event.target.checked }))} /> Access active</label>
                     <div className={styles.actions}>
                       {!isOwner && <button className={styles.secondaryButton} disabled={isSaving || ((roleDrafts[user.user_id] ?? user.role) === user.role && (activeDrafts[user.user_id] ?? user.is_active) === user.is_active)} type="button" onClick={() => void saveAccess(user)}>Save access</button>}
+                      {!isOwner && <button className={user.mobile_access_approved ? styles.textButton : styles.secondaryButton} disabled={isSaving || !user.is_active} type="button" onClick={() => void setMobileApproval(user, !user.mobile_access_approved)}>{user.mobile_access_approved ? "Revoke mobile approval" : "Approve mobile app"}</button>}
                       {!isOwner && <button className={styles.textButton} disabled={isSaving} type="button" onClick={() => { setResetUserId(resetUserId === user.user_id ? null : user.user_id); setError(""); }}>Reset password</button>}
                     </div>
                   </div>
