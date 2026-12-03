@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/browser";
 import styles from "./page.module.css";
 
-type AccessMode = "sign-in" | "setup";
 type ColorMode = "night" | "normal";
 
 function subscribeToLocation(onChange: () => void) {
@@ -54,7 +53,6 @@ function MailIcon() {
 
 export default function Home() {
   const router = useRouter();
-  const [mode, setMode] = useState<AccessMode>("sign-in");
   const [colorMode, setColorMode] = useState<ColorMode>("night");
   const [showPassword, setShowPassword] = useState(false);
   const [notice, setNotice] = useState("");
@@ -65,22 +63,16 @@ export default function Home() {
     getCallbackErrorSnapshot,
     getServerCallbackErrorSnapshot,
   );
-  const isSetup = mode === "setup";
   const callbackErrorNotice = hasCallbackError
-    ? "That invitation or recovery link is invalid or expired. Ask your administrator for a new invite or request another reset email."
+    ? "That recovery link is invalid or expired. Request another owner email recovery link."
     : "";
-
-  function changeMode(nextMode: AccessMode) {
-    setMode(nextMode);
-    setNotice("");
-    setShowPassword(false);
-  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
-    const email = String(formData.get("email") ?? "").trim();
+    const identifier = String(formData.get("identifier") ?? "").trim();
     const password = String(formData.get("password") ?? "");
+    const email = identifier.includes("@") ? identifier.toLowerCase() : identifier.toLowerCase() + "@staff.achadmin.invalid";
 
     setNotice("");
     setIsSubmitting(true);
@@ -110,9 +102,13 @@ export default function Home() {
       setNotice("Enter your email address first, then request a reset link.");
       return;
     }
-    const email = String(new FormData(form).get("email") ?? "").trim();
+    const email = String(new FormData(form).get("identifier") ?? "").trim();
     if (!email) {
-      setNotice("Enter your email address first, then request a reset link.");
+      setNotice("Enter your owner email address first.");
+      return;
+    }
+    if (!email.includes("@")) {
+      setNotice("Staff passwords are reset by the hospital owner. Ask the owner to set a new password for your username.");
       return;
     }
 
@@ -266,58 +262,21 @@ export default function Home() {
               <LockIcon />
               OWNER ACCESS
             </span>
-            <h2>{isSetup ? "Account access is by invitation." : "Welcome back."}</h2>
-            <p>
-              {isSetup
-                ? "Ask your hospital administrator to invite your email address. Use the secure link in their email to finish setting up your password."
-                : "Sign in to your hospital’s owner workspace."}
-            </p>
+            <h2>Welcome back.</h2>
+            <p>Sign in with your staff username or your owner email address.</p>
           </div>
 
-          <div className={styles.modeSwitch} role="group" aria-label="Account access">
-            <button
-              className={!isSetup ? styles.activeTab : ""}
-              type="button"
-              aria-pressed={!isSetup}
-              onClick={() => changeMode("sign-in")}
-            >
-              Sign in
-            </button>
-            <button
-              className={isSetup ? styles.activeTab : ""}
-              type="button"
-              aria-pressed={isSetup}
-              onClick={() => changeMode("setup")}
-            >
-              Account invite
-            </button>
-          </div>
-
-          {isSetup && (
-            <div className={styles.setupNote}>
-              <span className={styles.noteIcon} aria-hidden="true">✦</span>
-              <p>
-                <strong>Invite-only accounts</strong>
-                <span>
-                  No public registration is available. If you haven&apos;t
-                  received an invitation, contact your hospital administrator.
-                </span>
-              </p>
-            </div>
-          )}
-
-          {!isSetup && (
-            <form className={styles.form} onSubmit={handleSubmit}>
+          <form className={styles.form} onSubmit={handleSubmit}>
               <label className={styles.field}>
-                <span>Email address</span>
+                <span>Username or email</span>
                 <span className={styles.inputWrap}>
                   <MailIcon />
                   <input
-                    autoComplete="email"
-                    name="email"
-                    placeholder="you@hospital.com"
+                    autoComplete="username"
+                    name="identifier"
+                    placeholder="Enter your username or owner email"
                     required
-                    type="email"
+                    type="text"
                     onChange={() => setNotice("")}
                   />
                 </span>
@@ -362,7 +321,7 @@ export default function Home() {
                 disabled={isResetting}
                 onClick={(event) => void handlePasswordReset(event.currentTarget.form)}
               >
-                {isResetting ? "Sending reset link…" : "Forgot password?"}
+                {isResetting ? "Sending reset link…" : "Forgot password? (owner email recovery)"}
               </button>
 
               <button
@@ -381,7 +340,6 @@ export default function Home() {
                 </p>
               )}
             </form>
-          )}
 
           <div className={styles.formSecurity}>
             <span className={styles.securityIcon}><LockIcon /></span>

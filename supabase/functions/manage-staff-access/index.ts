@@ -8,12 +8,21 @@ const corsHeaders = {
 
 const allowedRoles = ["admin", "reception", "billing", "hr", "facilities", "clinical", "staff"] as const;
 type StaffRole = typeof allowedRoles[number];
+const STAFF_EMAIL_DOMAIN = "staff.achadmin.invalid";
 
 function respond(body: Record<string, unknown>, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
+}
+
+function normalizeUsername(value: unknown) {
+  return String(value ?? "").trim().toLowerCase();
+}
+
+function staffEmail(username: string) {
+  return `${username}@${STAFF_EMAIL_DOMAIN}`;
 }
 
 Deno.serve(async (req: Request) => {
@@ -56,7 +65,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "list") {
       const [{ data: profileRows, error: rowsError }, { data: authRows, error: usersError }] = await Promise.all([
-        admin.from("staff_profiles").select("user_id,display_name,role,employee_id,is_active,created_at,updated_at").order("created_at", { ascending: false }),
+        admin.from("staff_profiles").select("user_id,display_name,username,role,employee_id,is_active,created_at,updated_at").order("created_at", { ascending: false }),
         admin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
       ]);
       if (rowsError) throw rowsError;
@@ -67,7 +76,7 @@ Deno.serve(async (req: Request) => {
           const authUser = userById.get(profile.user_id);
           return {
             ...profile,
-            email: authUser?.email ?? "",
+            email: profile.username ? null : (authUser?.email ?? null),
             email_confirmed_at: authUser?.email_confirmed_at ?? null,
             last_sign_in_at: authUser?.last_sign_in_at ?? null,
           };
@@ -75,34 +84,63 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    if (action === "invite") {
-      const email = String(payload.email ?? "").trim().toLowerCase();
+    if (action === "create") {
+      const username = normalizeUsername(payload.username);
       const displayName = String(payload.displayName ?? "").trim();
+      const password = String(payload.password ?? "");
       const role = String(payload.role ?? "") as StaffRole;
-      const employeeId = payload.employeeId ? String(payload.employeeId) : null;
-      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !displayName) {
-        return respond({ error: "Enter a valid email address and staff name." }, 400);
+      if (!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(username)) {
+        return respond({ error: "Username must be 3–30 characters and use lowercase letters, numbers, dots, underscores or hyphens." }, 400);
       }
+      if (!displayName || displayName.length > 100) return respond({ error: "Enter a staff name (maximum 100 characters)." }, 400);
+      if (password.length < 12 || password.length > 72) return respond({ error: "Set a password between 12 and 72 characters." }, 400);
       if (!allowedRoles.includes(role)) return respond({ error: "Select a valid staff role." }, 400);
 
-      const redirectTo = "https://achadmin-simple.vercel.app/auth/callback?next=%2Fauth%2Fupdate-password";
-      const { data: inviteData, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
-        redirectTo,
-        data: { display_name: displayName },
+      const { data: existing, error: existingError } = await admin
+        .from("staff_profiles").select("user_id").eq("username", username).maybeSingle();
+      if (existingError) throw existingError;
+      if (existing) return respond({ error: "That username is already in use. Choose another." }, 409);
+
+      const email = staffEmail(username);
+      const { data: authData, error: createError } = await admin.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: { display_name: displayName, username },
       });
-      if (inviteError) return respond({ error: inviteError.message }, 400);
-      if (!inviteData.user) return respond({ error: "Supabase did not return the invited user." }, 500);
+      if (createError) return respond({ error: createError.message }, 400);
+      if (!authData.user) return respond({ error: "Supabase did not return the new account." }, 500);
 
-      const { error: upsertError } = await admin.from("staff_profiles").upsert({
-        user_id: inviteData.user.id,
+      const { error: profileInsertError } = await admin.from("staff_profiles").insert({
+        user_id: authData.user.id,
         display_name: displayName,
+        username,
         role,
-        employee_id: employeeId,
+        employee_id: null,
         is_active: true,
-      }, { onConflict: "user_id" });
-      if (upsertError) throw upsertError;
+      });
+      if (profileInsertError) {
+        await admin.auth.admin.deleteUser(authData.user.id);
+        if (profileInsertError.code === "23505") return respond({ error: "That username is already in use. Choose another." }, 409);
+        throw profileInsertError;
+      }
+      return respond({ message: "Staff account created. Share the username and temporary password securely.", userId: authData.user.id });
+    }
 
-      return respond({ message: "Invitation email sent.", userId: inviteData.user.id });
+    if (action === "reset_password") {
+      const userId = String(payload.userId ?? "");
+      const password = String(payload.password ?? "");
+      if (!userId) return respond({ error: "Choose a staff account." }, 400);
+      if (password.length < 12 || password.length > 72) return respond({ error: "Set a password between 12 and 72 characters." }, 400);
+      const { data: target, error: targetError } = await admin
+        .from("staff_profiles").select("role,username").eq("user_id", userId).maybeSingle();
+      if (targetError) throw targetError;
+      if (!target || target.role === "owner") {
+        return respond({ error: "Only staff accounts can be reset here." }, 403);
+      }
+      const { error: resetError } = await admin.auth.admin.updateUserById(userId, { password });
+      if (resetError) return respond({ error: resetError.message }, 400);
+      return respond({ message: "Staff password reset. Share the new password securely." });
     }
 
     if (action === "update") {
@@ -115,6 +153,10 @@ Deno.serve(async (req: Request) => {
       if (!allowedRoles.includes(role) || typeof isActive !== "boolean") {
         return respond({ error: "Choose a valid role and account status." }, 400);
       }
+      const { data: target, error: targetError } = await admin
+        .from("staff_profiles").select("role").eq("user_id", userId).maybeSingle();
+      if (targetError) throw targetError;
+      if (!target || target.role === "owner") return respond({ error: "Owner access cannot be changed here." }, 403);
       const { error } = await admin.from("staff_profiles")
         .update({ role, is_active: isActive })
         .eq("user_id", userId);
