@@ -65,7 +65,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "list") {
       const [{ data: profileRows, error: rowsError }, { data: authRows, error: usersError }] = await Promise.all([
-        admin.from("staff_profiles").select("user_id,display_name,username,role,employee_id,is_active,created_at,updated_at").order("created_at", { ascending: false }),
+        admin.from("staff_profiles").select("user_id,display_name,username,role,employee_id,is_active,mobile_access_approved,mobile_access_approved_at,mobile_access_approved_by,created_at,updated_at").order("created_at", { ascending: false }),
         admin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
       ]);
       if (rowsError) throw rowsError;
@@ -141,6 +141,26 @@ Deno.serve(async (req: Request) => {
       const { error: resetError } = await admin.auth.admin.updateUserById(userId, { password });
       if (resetError) return respond({ error: resetError.message }, 400);
       return respond({ message: "Staff password reset. Share the new password securely." });
+    }
+
+    if (action === "set_mobile_approval") {
+      const userId = String(payload.userId ?? "");
+      const approved = payload.approved;
+      if (!userId || userId === callerData.user.id || typeof approved !== "boolean") {
+        return respond({ error: "Choose a staff account and a valid approval state." }, 400);
+      }
+      const { data: target, error: targetError } = await admin
+        .from("staff_profiles").select("role,is_active").eq("user_id", userId).maybeSingle();
+      if (targetError) throw targetError;
+      if (!target || target.role === "owner") return respond({ error: "Only staff accounts can receive mobile approval." }, 403);
+      if (approved && !target.is_active) return respond({ error: "Activate this staff account before approving mobile access." }, 400);
+      const { error } = await admin.from("staff_profiles").update({
+        mobile_access_approved: approved,
+        mobile_access_approved_at: approved ? new Date().toISOString() : null,
+        mobile_access_approved_by: approved ? callerData.user.id : null,
+      }).eq("user_id", userId);
+      if (error) throw error;
+      return respond({ message: approved ? "Staff mobile access approved." : "Staff mobile access approval revoked." });
     }
 
     if (action === "update") {
