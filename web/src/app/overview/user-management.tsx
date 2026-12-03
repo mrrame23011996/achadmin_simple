@@ -83,7 +83,7 @@ export default function UserManagement() {
       .select("id,staff_user_id,employee_id,staff_name,action,selfie_path,latitude,longitude,accuracy_meters,distance_meters,requested_at,status")
       .eq("status", "Pending").order("requested_at", { ascending: true });
     if (requestError) { setError(requestError.message); return; }
-    const rows = await Promise.all((data ?? []).map(async (item) => {
+    const rows = await Promise.all((data ?? []).map(async (item: { id: string; staff_user_id: string; employee_id: string; staff_name: string; action: string; selfie_path: string; latitude: number; longitude: number; accuracy_meters: number; distance_meters: number; requested_at: string; status: string }) => {
       const { data: signed } = await client.storage.from("staff-attendance-selfies").createSignedUrl(item.selfie_path, 300);
       return { ...item, previewUrl: signed?.signedUrl };
     }));
