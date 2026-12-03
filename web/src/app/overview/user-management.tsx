@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { createClient } from "@/lib/supabase/browser";
 import styles from "./user-management.module.css";
 
-type StaffRole = "reception" | "billing" | "hr" | "facilities" | "clinical" | "staff";
+type StaffRole = "admin" | "reception" | "billing" | "hr" | "facilities" | "clinical" | "staff";
 type StaffUser = {
   user_id: string;
   display_name: string;
@@ -19,12 +19,13 @@ type StaffUser = {
 type EmployeeOption = { id: string; employee_number: string; full_name: string; email: string | null; job_title: string; department_name: string | null };
 
 const roleOptions: { value: StaffRole; label: string; description: string; modules: string[] }[] = [
-  { value: "reception", label: "Receptionist", description: "Front desk and patient registration", modules: ["Reception", "Patient search", "OPD registration"] },
-  { value: "billing", label: "Billing staff", description: "Billing and payment operations", modules: ["Billing", "Payments", "Advance deposits", "Financial reports"] },
-  { value: "hr", label: "HR manager", description: "People operations and payroll", modules: ["Employees", "Attendance", "Leave", "Payroll"] },
-  { value: "facilities", label: "Facilities staff", description: "Hospital facilities and operational requests", modules: ["Facilities", "Equipment", "Inventory", "Escalations"] },
-  { value: "clinical", label: "Clinical staff", description: "Patient care workflows", modules: ["Patient records", "OPD", "IPD clinical workflows"] },
-  { value: "staff", label: "General staff", description: "Limited staff access", modules: ["Assigned staff tools only"] },
+  { value: "admin", label: "Administrator", description: "Broad operational access except owner control", modules: ["Reception", "Admissions", "Billing", "Employees", "Payroll", "Facilities", "Hospital settings"] },
+  { value: "reception", label: "Receptionist", description: "Front desk and patient registration", modules: ["Reception", "Patient search", "OPD registration", "Admissions", "Billing and payments", "Escalations"] },
+  { value: "billing", label: "Billing staff", description: "Billing and payment operations", modules: ["Patients", "OPD", "Admissions", "Billing", "Payments", "Tariff lookup"] },
+  { value: "hr", label: "HR manager", description: "People operations and payroll", modules: ["Employees", "Attendance", "Leave", "Payroll", "Departments", "Escalations", "Supply requests"] },
+  { value: "facilities", label: "Facilities staff", description: "Hospital facilities and operational requests", modules: ["Wards and beds", "Equipment", "Inventory", "Escalations", "Supply requests"] },
+  { value: "clinical", label: "Clinical staff", description: "Patient care workflows", modules: ["Patients", "OPD", "Admissions", "Ward and bed lookup", "Escalations"] },
+  { value: "staff", label: "General staff", description: "Limited staff access", modules: ["Department lookup", "Hospital information lookup"] },
 ];
 
 async function invokeManager(body: Record<string, unknown>) {
