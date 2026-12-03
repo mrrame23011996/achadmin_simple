@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { loadReceptionRecords, loadIpdMasterOptions, registerOpdPatient as saveOpdPatient, registerDirectIpdPatient as saveDirectIpdPatient, admitExistingOpdPatient as saveOpdAdmission, dischargeAdmission as saveDischargeAdmission, type IpdWardOption, type IpdBedOption } from "@/lib/hospital/reception";
+import { loadReceptionRecords, loadIpdMasterOptions, registerOpdPatient as saveOpdPatient, updateOpdPatient as saveOpdPatientChanges, registerDirectIpdPatient as saveDirectIpdPatient, admitExistingOpdPatient as saveOpdAdmission, dischargeAdmission as saveDischargeAdmission, type IpdWardOption, type IpdBedOption } from "@/lib/hospital/reception";
 import AdmissionsBillingTable from "./admissions-billing-table";
 import OpdBillingTable from "./opd-billing-table";
 import styles from "./reception.module.css";
@@ -401,6 +401,8 @@ export default function ReceptionDesk() {
   const [dischargesSearch, setDischargesSearch] = useState("");
   const [emergencyDirectIpd, setEmergencyDirectIpd] = useState(false);
   const [selectedOpdPatient, setSelectedOpdPatient] = useState<OpdPatient | null>(null);
+  const [editingOpdPatient, setEditingOpdPatient] = useState<OpdPatient | null>(null);
+  const [savingOpdPatient, setSavingOpdPatient] = useState(false);
   const [ipdWards, setIpdWards] = useState<IpdWardOption[]>([]);
   const [ipdBeds, setIpdBeds] = useState<IpdBedOption[]>([]);
   const [ipdFormVersion, setIpdFormVersion] = useState(0);
@@ -522,6 +524,28 @@ export default function ReceptionDesk() {
     }
   }
 
+  async function updateOpdPatient(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingOpdPatient) return;
+    const form = new FormData(event.currentTarget);
+    const name = String(form.get("patientName") ?? "").trim();
+    const age = Number(form.get("age"));
+    const gender = String(form.get("gender") ?? "").trim();
+    const address = String(form.get("address") ?? "").trim();
+    const phone = String(form.get("phone") ?? "").trim();
+    if (!name || !Number.isInteger(age) || age < 0 || age > 125 || !gender || !address) {
+      setMessage("Enter a valid name, age, gender and address."); return;
+    }
+    setSavingOpdPatient(true); setMessage("Updating patient details…");
+    try {
+      await saveOpdPatientChanges({ patientId: editingOpdPatient.patientId, name, age, gender, address, phone });
+      await refreshRecords(); setEditingOpdPatient(null);
+      setMessage("Patient details updated successfully. Existing OPD visits and bills are unchanged.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to update patient details.");
+    } finally { setSavingOpdPatient(false); }
+  }
+
   function admitFromOpd(patient: OpdPatient) {
     setMessage("");
     setSelectedOpdPatient(patient);
@@ -633,6 +657,7 @@ export default function ReceptionDesk() {
                             {patient.phone ? ` · ${patient.phone}` : ""}
                           </small>
                         </span>
+                        <button className={styles.textButton} onClick={() => setEditingOpdPatient(patient)} type="button">Edit</button>
                         <button
                           className={styles.admitButton}
                           disabled={Boolean(admission)}
@@ -653,6 +678,29 @@ export default function ReceptionDesk() {
             </section>
           </div>
           <OpdBillingTable visits={opdPatients} />
+          {editingOpdPatient && (
+            <div className={styles.billingDialogBackdrop} role="presentation" onMouseDown={(event) => {
+              if (event.target === event.currentTarget && !savingOpdPatient) setEditingOpdPatient(null);
+            }}>
+              <section className={styles.billingDialog} role="dialog" aria-modal="true" aria-labelledby="edit-opd-patient-title">
+                <div className={styles.panelHeading}>
+                  <div><span className={styles.sectionLabel}>PATIENT CORRECTION</span><h2 id="edit-opd-patient-title">Edit OPD patient details</h2></div>
+                  <button className={styles.textButton} type="button" disabled={savingOpdPatient} onClick={() => setEditingOpdPatient(null)}>Close</button>
+                </div>
+                <p className={styles.registrationRule}>{editingOpdPatient.patientNumber} · {editingOpdPatient.id}</p>
+                <form className={styles.registrationForm} onSubmit={updateOpdPatient}>
+                  <label className={styles.field}>Patient name<input name="patientName" defaultValue={editingOpdPatient.name} required /></label>
+                  <div className={styles.formRow}>
+                    <label className={styles.field}>Age<input name="age" type="number" min="0" max="125" step="1" defaultValue={editingOpdPatient.age} required /></label>
+                    <label className={styles.field}>Gender<select name="gender" defaultValue={editingOpdPatient.gender} required><option>Female</option><option>Male</option><option>Other</option><option>Prefer not to say</option></select></label>
+                  </div>
+                  <label className={styles.field}>Address<textarea name="address" rows={3} defaultValue={editingOpdPatient.address} required /></label>
+                  <label className={styles.field}>Phone number<input name="phone" type="tel" defaultValue={editingOpdPatient.phone} /></label>
+                  <button className={styles.registerButton} type="submit" disabled={savingOpdPatient}>{savingOpdPatient ? "Saving…" : "Save corrections"}</button>
+                </form>
+              </section>
+            </div>
+          )}
         </>
       ) : (
         <>
