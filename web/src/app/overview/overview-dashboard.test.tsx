@@ -251,7 +251,7 @@ function fillIpdPatientForm(name: string) {
   fireEvent.change(screen.getByLabelText("Ward"), {
     target: { value: "Medical" },
   });
-  fireEvent.change(screen.getByLabelText("Bed No"), {
+  fireEvent.change(screen.getByLabelText("Bed No (optional)"), {
     target: { value: "12" },
   });
   fireEvent.change(screen.getByLabelText("Attender Name"), {
