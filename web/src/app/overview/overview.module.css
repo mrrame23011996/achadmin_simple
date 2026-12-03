@@ -1136,3 +1136,42 @@
     transition: none;
   }
 }
+
+
+/* Normal-mode mobile navigation: prevent washed-out tabs and make horizontal browsing clearer. */
+.appShell[data-theme="normal"] .mainTabs {
+  border-color: #d5e0e7;
+  background: #f1f5f7;
+}
+.appShell[data-theme="normal"] .navItem {
+  color: #435b6d;
+}
+.appShell[data-theme="normal"] .navIcon {
+  background: #e4ebef;
+}
+.appShell[data-theme="normal"] .navItem:hover {
+  color: #145d54;
+  background: #e7f3ef;
+}
+.appShell[data-theme="normal"] .activeNavItem {
+  border-color: #b6d9cf;
+  background: #e3f2ed;
+  color: #075f55;
+  box-shadow: 0 2px 8px rgb(25 86 73 / 8%);
+}
+.appShell[data-theme="normal"] .activeNavItem .navIcon {
+  background: #d5ebe3;
+}
+@media (max-width: 900px) {
+  .mainTabs {
+    scroll-padding-inline: 10px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+  .mainTabs::-webkit-scrollbar {
+    display: none;
+  }
+  .navItem {
+    scroll-snap-align: start;
+  }
+}
