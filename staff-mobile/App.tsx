@@ -9,7 +9,8 @@ type Theme = { bg: string; panel: string; panel2: string; text: string; muted: s
 type StaffProfile = { user_id: string; display_name: string; employee_id: string | null; is_active: boolean; staff_app_role: string; };
 const dark: Theme = { bg: "#0b1724", panel: "#152636", panel2: "#1b3454", text: "#e4edf5", muted: "#9aafc1", teal: "#51c9b9", line: "#29445a" };
 const light: Theme = { bg: "#f3f7f8", panel: "#ffffff", panel2: "#e7f2f1", text: "#152636", muted: "#607789", teal: "#168f83", line: "#d7e3e7" };
-const mobileRequestHeaders: Record<string, string> = {};\nconst supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
+const mobileRequestHeaders: Record<string, string> = {};
+const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 const supabase: SupabaseClient | null = supabaseUrl && supabaseAnonKey
   ? createClient(supabaseUrl, supabaseAnonKey, {
@@ -53,7 +54,15 @@ export default function App() {
     return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   }, []);
 
-  async function getInstallationId() {\n    const saved = await SecureStore.getItemAsync("ach_staff_installation_id");\n    if (saved) return saved;\n    const created = Array.from({ length: 48 }, () => "0123456789abcdef"[Math.floor(Math.random() * 16)]).join("");\n    await SecureStore.setItemAsync("ach_staff_installation_id", created);\n    return created;\n  }\n\n  async function checkStaffAccess(currentSession: Session) {
+  async function getInstallationId() {
+    const saved = await SecureStore.getItemAsync("ach_staff_installation_id");
+    if (saved) return saved;
+    const created = Array.from({ length: 48 }, () => "0123456789abcdef"[Math.floor(Math.random() * 16)]).join("");
+    await SecureStore.setItemAsync("ach_staff_installation_id", created);
+    return created;
+  }
+
+  async function checkStaffAccess(currentSession: Session) {
     if (!supabase) return;
     setChecking(true);
     const { data, error } = await supabase.from("staff_profiles")
@@ -69,7 +78,31 @@ export default function App() {
       setProfile(data); setAccessState("error");
       setAuthMessage("Your account is missing a Staff App role or Employee Directory link. Please contact the owner.");
     } else {
-      setProfile(data); setAccessState("approved"); setAuthMessage("");
+      setProfile(data);
+      try {
+        const installationId = await getInstallationId();
+        mobileRequestHeaders["x-ach-device-id"] = installationId;
+        const platform = Platform.OS === "ios" || Platform.OS === "android" ? Platform.OS : "other";
+        const { data: device, error: deviceError } = await supabase.rpc("staff_mobile_register_device", {
+          p_device_id: installationId,
+          p_device_name: Platform.OS === "ios" ? "iPhone / iPad" : Platform.OS === "android" ? "Android phone" : "Staff device",
+          p_platform: platform,
+        });
+        if (deviceError) throw deviceError;
+        if (device?.status === "Approved") {
+          setAccessState("approved"); setAuthMessage("");
+        } else {
+          setAccessState("pending");
+          setAuthMessage(device?.status === "Revoked"
+            ? "This phone's access was revoked by the hospital owner. Contact the owner."
+            : device?.status === "Rejected"
+              ? "The owner rejected this phone. Contact the owner if you need access."
+              : "Your phone approval request has been sent to the owner.");
+        }
+      } catch (deviceError) {
+        setAccessState("error");
+        setAuthMessage(deviceError instanceof Error ? deviceError.message : "Could not request phone approval.");
+      }
     }
     setChecking(false);
   }
