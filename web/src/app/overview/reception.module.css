@@ -878,3 +878,33 @@
   justify-self: start;
   margin-left: 0;
 }
+
+
+.patientBillingDetails {
+  flex: 0 0 100%;
+  width: 100%;
+  margin: 0 0 10px 47px;
+  color: var(--teal);
+  font-size: 11px;
+}
+.patientBillingDetails > summary {
+  width: fit-content;
+  padding: 7px 10px;
+  border: 1px solid var(--muted-blue);
+  border-radius: 8px;
+  background: var(--dark-blue);
+  color: var(--teal);
+  cursor: pointer;
+  font-weight: 650;
+  list-style-position: inside;
+}
+.patientBillingDetails[open] {
+  flex-basis: 100%;
+}
+.patientBillingDetails .opdBillingSection {
+  margin: 10px 0 0;
+  padding: 12px;
+}
+.patientBillingDetails .opdBillingSection > .panelHeading {
+  display: none;
+}
