@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 import Home from "./page";
 
-const { replace, refresh, signInWithPassword, resetPasswordForEmail } = vi.hoisted(() => ({
+const { replace, refresh, signInWithPassword, resetPasswordForEmail, from } = vi.hoisted(() => ({
   replace: vi.fn(),
   refresh: vi.fn(),
   signInWithPassword: vi.fn(),
