@@ -289,11 +289,32 @@ export async function saveHospitalInfo(input:{id?:string;name:string;registratio
   }
 }
 
-export async function createHospitalWard(input:{name:string;code:string;wardType:string;floor:string}) {
-  const { error } = await db().from("wards").insert({
-    name:input.name, code:input.code, ward_type:input.wardType, floor:input.floor || null,
-  });
-  throwIfError(error);
+export async function createHospitalWard(input:{name:string;totalBeds:number}) {
+  if (!Number.isInteger(input.totalBeds) || input.totalBeds < 1 || input.totalBeds > 500) {
+    throw new Error("Total beds must be a whole number between 1 and 500.");
+  }
+  const client = db();
+  const { data:ward, error:wardError } = await client.from("wards").insert({
+    name:input.name,
+    code:`WARD-${Date.now()}`,
+    ward_type:"General",
+    floor:null,
+  }).select("id").single();
+  throwIfError(wardError);
+
+  const bedRows = Array.from({length:input.totalBeds}, (_, index) => ({
+    ward_id:ward.id,
+    bed_number:String(index + 1),
+    bed_type:"General",
+    daily_tariff:0,
+    status:"available",
+    is_active:true,
+  }));
+  const { error:bedError } = await client.from("beds").insert(bedRows);
+  if (bedError) {
+    await client.from("wards").delete().eq("id",ward.id);
+    throw new Error(`Ward was not saved because its beds could not be created: ${bedError.message}`);
+  }
 }
 
 export async function setHospitalWardActive(id:string,active:boolean) {
