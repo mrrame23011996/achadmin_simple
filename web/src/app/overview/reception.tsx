@@ -168,8 +168,6 @@ function PatientRegistrationForm({
             min="0"
             name="age"
             placeholder="Age in years"
-            defaultValue={patient?.age ?? ""}
-            readOnly={Boolean(patient)}
             required
             step="1"
             type="number"
@@ -282,6 +280,8 @@ function IpdRegistrationForm({
             min="0"
             name="age"
             placeholder="Age in years"
+            defaultValue={patient?.age ?? ""}
+            readOnly={Boolean(patient)}
             required
             step="1"
             type="number"
