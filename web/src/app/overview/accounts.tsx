@@ -56,7 +56,7 @@ export default function Accounts() {
     } finally { setLoading(false); }
   }, [from, to]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void Promise.resolve().then(() => load()); }, [load]);
 
   const filteredBills = useMemo(() => bills.filter((bill) => {
     const patient = patients[bill.patient_id];
