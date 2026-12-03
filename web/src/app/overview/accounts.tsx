@@ -94,9 +94,9 @@ export default function Accounts() {
   return <section className={styles.accounts}>
     <div className={styles.heading}>
       <div><span className={styles.eyebrow}>HOSPITAL FINANCE</span><h1>Accounts</h1><p>View bills, payments, expenses and simple reports.</p></div>
-      <button type="button" className={styles.refresh} onClick={() => void load()}>↻ Refresh</button>
+      <div className={styles.headingActions}><button type="button" className={styles.refresh} onClick={() => void load()}>↻ Refresh</button><button type="button" className={styles.printButton} onClick={() => window.print()}>Print {section === "Reports" ? "report" : section.toLowerCase()}</button></div>
     </div>
-    <div className={styles.tabs} role="tablist" aria-label="Accounts sections">
+    <p className={styles.printRange}>Period: {from} to {to}</p>\n    <div className={styles.tabs} role="tablist" aria-label="Accounts sections">
       {(["Bills", "Collections", "Expenses", "Reports"] as Section[]).map((item) => <button type="button" role="tab" aria-selected={section === item} className={section === item ? styles.selected : ""} key={item} onClick={() => { setSection(item); setSearch(""); }}>{item}</button>)}
     </div>
     <div className={styles.filters}>
