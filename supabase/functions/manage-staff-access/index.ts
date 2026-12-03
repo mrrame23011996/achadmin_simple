@@ -163,6 +163,30 @@ Deno.serve(async (req: Request) => {
       return respond({ message: approved ? "Staff mobile access approved." : "Staff mobile access approval revoked." });
     }
 
+    if (action === "link_employee") {
+      const userId = String(payload.userId ?? "");
+      const employeeId = payload.employeeId ? String(payload.employeeId) : null;
+      if (!userId || userId === callerData.user.id) return respond({ error: "Choose a staff account." }, 400);
+      const { data: target, error: targetError } = await admin.from("staff_profiles")
+        .select("role").eq("user_id", userId).maybeSingle();
+      if (targetError) throw targetError;
+      if (!target || target.role === "owner") return respond({ error: "Only staff accounts can be linked to employee records." }, 403);
+      if (employeeId) {
+        const { data: employee, error: employeeError } = await admin.from("employees")
+          .select("id,employment_status").eq("id", employeeId).maybeSingle();
+        if (employeeError) throw employeeError;
+        if (!employee || employee.employment_status !== "active") return respond({ error: "Select an active employee record." }, 400);
+        const { data: alreadyLinked, error: linkError } = await admin.from("staff_profiles")
+          .select("user_id").eq("employee_id", employeeId).neq("user_id", userId).maybeSingle();
+        if (linkError) throw linkError;
+        if (alreadyLinked) return respond({ error: "That employee record is already linked to another staff login." }, 409);
+      }
+      const { error: updateError } = await admin.from("staff_profiles")
+        .update({ employee_id: employeeId }).eq("user_id", userId);
+      if (updateError) throw updateError;
+      return respond({ message: employeeId ? "Staff login linked to employee record." : "Employee link removed." });
+    }
+
     if (action === "update") {
       const userId = String(payload.userId ?? "");
       const role = String(payload.role ?? "") as StaffRole;
