@@ -1,38 +1,44 @@
-# Staff Mobile Integration Audit (December 2026)
+# Staff Mobile Integration Audit and Build Plan
 
-This is a read-only integration audit of the existing Supabase project. No database changes were made.
+## Existing records reused
 
-## Existing records to reuse
-
-| Existing table | Current purpose / fields relevant to staff app |
+| Existing table | Current purpose |
 |---|---|
-| `staff_profiles` | Auth-linked staff profile: `user_id`, `display_name`, `role`, `employee_id`, `is_active`, `username`. |
-| `employees` | Existing employee master, including employee number, name, job title, department, shift and employment status. |
-| `shifts` | Existing shift definitions with start/end times. |
-| `attendance_records` | Existing employee/date/status attendance records and late-arrival details. |
-| `leave_requests` | Existing employee, leave type, date range, reason and review status. |
-| `escalations` + `escalation_events` | Existing staff-report-capable escalation records, assignment and audit events. |
-| `inventory_items` + `supply_requests` + `inventory_movements` | Existing stock catalogue, staff-request-shaped records and stock issue history. |
+| `staff_profiles` | Auth-linked staff identity: `user_id`, `display_name`, `role`, `employee_id`, `is_active`, `username`. |
+| `employees` | Employee master, department, job title, shift and employment status. |
+| `shifts` | Existing shift definitions. |
+| `attendance_records` | Existing employee/date/status attendance records. |
+| `leave_requests` | Existing employee leave requests and review status. |
+| `escalations` / `escalation_events` | Existing problem reporting, assignment and audit records. |
+| `inventory_items` / `supply_requests` / `inventory_movements` | Existing stock catalogue, request records and stock issue history. |
 
-## Integration blockers found
+## Current code in this branch
 
-1. **Mobile approval is not yet represented in `staff_profiles`.** The current profile has no one-time mobile approval status, approver or approval timestamp. This must be added with a server-enforced check before mobile access is enabled.
-2. **Existing RLS is management-only for key staff workflows.** Current policies for `attendance_records`, `employees`, `shifts`, `leave_requests`, `supply_requests`, `escalations` and `escalation_events` grant access to selected management roles. There are no staff-self-service policies in the audited set. Staff policies must restrict rows to the signed-in user's linked `employee_id`; simply granting the authenticated role is not sufficient.
-3. **Attendance is day/status oriented.** `attendance_records` currently has no check-in/check-out timestamps, device verification, GPS evidence or attendance method fields. Confirm the attendance policy and add only the minimum fields required; don't infer punch times from `created_at`.
-4. **Overtime has no dedicated request table in the audited schema.** It needs a purpose-built workflow with staff ownership, date/hours/reason, review state and approver audit.
-5. **Existing escalation and supply structures are reusable**, but staff submission and self-only read policies are not currently enabled. The supply request table already links to employee and inventory item, while the escalation table captures reporter, department, location and seriousness.
-6. **Authentication mapping must be confirmed from the existing web app implementation** before implementing mobile login. Staff use owner-created usernames and passwords; the mobile app must use the same Auth identity mapping and must never create a second staff account.
+1. Android-first Expo / React Native application under `staff-mobile/`.
+2. Shared username/password convention used by the Owner Web App (`username@staff.achadmin.invalid`).
+3. Session persistence through Expo SecureStore.
+4. Staff profile lookup using the authenticated user's own `staff_profiles` row.
+5. Inactive accounts are blocked; accounts without mobile approval remain on a pending-approval screen.
+6. Owner User Management has an approve/revoke mobile access control.
+7. The existing owner-only `manage-staff-access` Edge Function handles the approval action and records approver + timestamp.
+8. Migration `20261203170000_add_staff_mobile_approval.sql` adds approval fields to the existing `staff_profiles` table. It defaults all existing accounts to not approved. This migration is in the PR only and has NOT been applied to production.
 
-## Safe implementation sequence
+## Important remaining security and workflow work
 
-1. Trace the current web app username-to-Supabase-Auth login flow and staff profile creation/reset flow.
-2. Design and review the one-time mobile approval state, with approval managed by the owner in User Management and enforced server-side.
-3. Add narrowly scoped staff-self RLS and request submission paths for existing tables, preserving all current owner/admin permissions.
-4. Agree the attendance method and add audited check-in/check-out fields and validation.
-5. Add the overtime request workflow.
-6. Connect the mobile screens to the shared records and verify that changes appear in the Owner Web App.
-7. Test staff, manager and owner access separately before release.
+- Staff-self RLS policies are not yet enabled for attendance, leave, escalation or supply submissions. Existing policies are management-focused. Do not ship write workflows until policies bind every row to the authenticated user's linked employee record and check active/approved mobile access.
+- Attendance records currently lack explicit check-in/check-out timestamps and device/location evidence. Confirm the desired attendance verification method and add validated server-side punch logic.
+- Overtime needs a dedicated request workflow.
+- Existing escalation and supply tables can likely be reused after their required fields, status transitions and self-only policies are verified.
+- Recheck mobile approval and account active status on app resume and enforce access at the database / Edge Function layer, not only in the app UI.
 
-## Safety boundary
+## Release sequence
 
-No migrations, table changes, policy changes, sample patient data, or production writes were performed during this audit. The current app shell remains a UI foundation until the authentication and policy work is completed.
+1. Review and merge the code PR only after checks pass.
+2. Apply the approval migration, deploy the updated Edge Function and Owner Web App together.
+3. Configure Expo public Supabase URL and anon key.
+4. Build and test Android APK using a test staff account: pending, approved, revoked, inactive and sign-out cases.
+5. Add attendance check-in/out and audit trail.
+6. Add leave, overtime, escalation and supply request workflows with staff-self RLS.
+7. Verify each staff submission appears in the Owner Web App without duplicate records.
+
+No production migration or deployment has been performed as part of this branch work.
