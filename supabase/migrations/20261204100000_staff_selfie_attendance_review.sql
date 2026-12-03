@@ -175,3 +175,10 @@ revoke all on function public.owner_review_staff_selfie_attendance(uuid,text,tex
 grant execute on function public.staff_mobile_submit_selfie_attendance(text,double precision,double precision,double precision,text) to authenticated;
 grant execute on function public.staff_mobile_my_selfie_attendance_requests() to authenticated;
 grant execute on function public.owner_review_staff_selfie_attendance(uuid,text,text) to authenticated;
+
+drop policy if exists staff_selfie_delete_own on storage.objects;
+create policy staff_selfie_delete_own on storage.objects
+for delete to authenticated using (
+  bucket_id='staff-attendance-selfies'
+  and (storage.foldername(name))[1]=auth.uid()::text
+);
