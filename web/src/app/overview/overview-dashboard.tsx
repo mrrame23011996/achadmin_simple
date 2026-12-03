@@ -114,7 +114,14 @@ function Icon({ name }: { name: IconName }) {
           <path d="M9 8.5h6M9 15.5h6" />
         </>
       )}
-      {name === "accounts" && (\n        <>\n          <path d="M3 7h18v13H3z" />\n          <path d="M3 10h18M7 15h4m5 0h1" />\n          <path d="M6 7V4h12v3" />\n        </>\n      )}\n      {name === "users" && (
+      {name === "accounts" && (
+        <>
+          <path d="M3 7h18v13H3z" />
+          <path d="M3 10h18M7 15h4m5 0h1" />
+          <path d="M6 7V4h12v3" />
+        </>
+      )}
+      {name === "users" && (
         <>
           <circle cx="9" cy="8" r="3" />
           <circle cx="17" cy="9" r="2.3" />
