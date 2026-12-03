@@ -77,3 +77,19 @@ $$;
 
 revoke all on function private.has_hospital_role(text[]) from public, anon;
 grant execute on function private.has_hospital_role(text[]) to authenticated;
+
+-- Allow selfie fallback uploads for any active Staff App account, without a separate approval step.
+drop policy if exists staff_selfie_upload_own on storage.objects;
+create policy staff_selfie_upload_own on storage.objects
+for insert to authenticated with check (
+  bucket_id = 'staff-attendance-selfies'
+  and (storage.foldername(name))[1] = auth.uid()::text
+  and exists (
+    select 1 from public.staff_profiles p
+    join public.employees e on e.id = p.employee_id
+    where p.user_id = auth.uid()
+      and p.is_active
+      and p.staff_app_role is not null
+      and e.employment_status = 'active'
+  )
+);
