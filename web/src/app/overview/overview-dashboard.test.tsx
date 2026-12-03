@@ -435,7 +435,7 @@ describe("hospital overview without seeded demo data", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reception" }));
     fillPatientForm("OPD Billing Test");
     fireEvent.click(screen.getByRole("button", { name: "Register OPD patient" }));
-    fireEvent.click(screen.getByText("Billing & payments"));
+    fireEvent.click(await screen.findByText("Billing & payments"));
     const billingCard = await screen.findByRole("article", { name: "OPD billing for OPD Billing Test" });
     fireEvent.click(within(billingCard).getByRole("button", { name: "+ Create OPD bill" }));
     const billDialog = screen.getByRole("dialog", { name: "Create outpatient bill" });
