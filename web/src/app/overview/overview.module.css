@@ -971,3 +971,168 @@
   background: #ffffff;
   box-shadow: 0 5px 15px rgb(28 53 72 / 8%);
 }
+
+
+/* Navigation and control polish: clearer hierarchy, tactile states and responsive spacing. */
+.topBar {
+  gap: clamp(14px, 1.8vw, 26px);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 9%);
+}
+.mainTabs {
+  gap: 7px;
+  padding: 3px;
+  border: 1px solid color-mix(in srgb, var(--muted-blue) 72%, transparent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--deep-navy) 72%, transparent);
+}
+.navItem {
+  min-height: 46px;
+  gap: 10px;
+  padding: 0 14px;
+  border-radius: 12px;
+  color: var(--blue-grey);
+  font-size: 12px;
+  font-weight: 610;
+  letter-spacing: -0.01em;
+}
+.navIcon {
+  width: 31px;
+  height: 31px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--blue-grey) 11%, transparent);
+}
+.navIcon svg {
+  width: 19px;
+  height: 19px;
+  stroke-width: 1.8;
+}
+.navItem:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--teal) 30%, transparent);
+  background: color-mix(in srgb, var(--teal) 9%, var(--dark-blue));
+  box-shadow: 0 5px 14px rgb(0 0 0 / 8%);
+}
+.activeNavItem {
+  border-color: color-mix(in srgb, var(--teal) 38%, transparent);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--teal) 18%, var(--dark-blue)), color-mix(in srgb, var(--teal) 8%, var(--dark-blue)));
+  color: var(--teal);
+  box-shadow: 0 5px 16px rgb(0 0 0 / 12%), inset 0 1px 0 rgb(255 255 255 / 8%);
+}
+.activeNavItem .navIcon {
+  border-color: color-mix(in srgb, var(--teal) 38%, transparent);
+  background: color-mix(in srgb, var(--teal) 18%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--teal) 8%, transparent);
+}
+.activeNavItem::after {
+  right: 14px;
+  bottom: 4px;
+  left: 14px;
+  height: 2px;
+}
+.themeSwitch {
+  padding: 4px;
+  border-radius: 12px;
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 8%);
+}
+.themeSwitch button {
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: 9px;
+  font-weight: 620;
+}
+.themeSwitch button[aria-pressed="true"] {
+  box-shadow: 0 2px 7px rgb(0 0 0 / 13%);
+}
+.signOutButton {
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--blue-grey) 7%, transparent);
+  font-weight: 650;
+  transition: border-color 160ms ease, background 160ms ease, color 160ms ease, transform 160ms ease;
+}
+.signOutButton:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--teal) 55%, var(--muted-blue));
+  background: color-mix(in srgb, var(--teal) 10%, transparent);
+}
+.appShell[data-theme="normal"] .mainTabs {
+  border-color: #dce6eb;
+  background: #f4f7f8;
+  box-shadow: inset 0 1px 2px rgb(28 53 72 / 5%);
+}
+.appShell[data-theme="normal"] .navItem {
+  color: #536879;
+}
+.appShell[data-theme="normal"] .navItem:hover {
+  border-color: #c8e2dc;
+  background: #eaf4f1;
+  color: #145d54;
+}
+.appShell[data-theme="normal"] .activeNavItem {
+  border-color: #b9ddd3;
+  background: linear-gradient(145deg, #e4f3ee, #f0f8f5);
+  color: #086b61;
+  box-shadow: 0 3px 10px rgb(25 86 73 / 8%), inset 0 1px 0 #ffffff;
+}
+.appShell[data-theme="normal"] .activeNavItem .navIcon {
+  border-color: #c0e1d7;
+  background: #d8eee6;
+  color: #086b61;
+  box-shadow: 0 0 0 3px rgb(8 127 114 / 6%);
+}
+.appShell[data-theme="normal"] .themeSwitch {
+  border-color: #dce6eb;
+  background: #f7f9fa;
+}
+.appShell[data-theme="normal"] .themeSwitch button[aria-pressed="true"] {
+  background: #dcefe8;
+  color: #15584f;
+  box-shadow: 0 2px 6px rgb(25 86 73 / 10%);
+}
+.appShell[data-theme="normal"] .signOutButton {
+  border-color: #d5e0e8;
+  background: #f7f9fa;
+  color: #526779;
+}
+.appShell[data-theme="normal"] .signOutButton:hover {
+  border-color: #9bcfc0;
+  background: #edf7f3;
+  color: #145d54;
+}
+@media (max-width: 900px) {
+  .mainTabs {
+    border-radius: 13px;
+    padding: 3px;
+  }
+  .navItem {
+    min-height: 43px;
+    padding: 0 12px;
+  }
+}
+@media (max-width: 620px) {
+  .mainTabs {
+    gap: 5px;
+    border-radius: 12px;
+    padding: 3px;
+  }
+  .navItem {
+    min-height: 41px;
+    gap: 8px;
+    padding: 0 11px;
+    font-size: 11px;
+  }
+  .navIcon {
+    width: 28px;
+    height: 28px;
+  }
+  .navIcon svg {
+    width: 17px;
+    height: 17px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .navItem, .navIcon, .navIcon svg, .signOutButton {
+    transition: none;
+  }
+}
