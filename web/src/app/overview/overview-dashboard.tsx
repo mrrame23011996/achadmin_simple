@@ -18,15 +18,15 @@ type IconName =
   | "opd"
   | "staff"
   | "facilities"
-  | "master"
-  | "user-management";
+  | "master";
 type MainTab =
   | "overview"
   | "reception"
   | "facilities"
   | "escalations"
   | "employees"
-  | "master";
+  | "master"
+  | "user-management";
 
 type Metric = {
   label: string;
