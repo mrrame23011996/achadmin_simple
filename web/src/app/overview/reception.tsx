@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { loadReceptionRecords, registerOpdPatient as saveOpdPatient, registerDirectIpdPatient as saveDirectIpdPatient, admitExistingOpdPatient as saveOpdAdmission, dischargeAdmission as saveDischargeAdmission } from "@/lib/hospital/reception";
+import { loadReceptionRecords, loadIpdMasterOptions, registerOpdPatient as saveOpdPatient, registerDirectIpdPatient as saveDirectIpdPatient, admitExistingOpdPatient as saveOpdAdmission, dischargeAdmission as saveDischargeAdmission, type IpdWardOption, type IpdBedOption } from "@/lib/hospital/reception";
 import AdmissionsBillingTable from "./admissions-billing-table";
 import styles from "./reception.module.css";
 
@@ -217,11 +217,18 @@ function IpdRegistrationForm({
   emergency,
   onEmergencyChange,
   onSubmit,
+  wards,
+  beds,
 }: {
   emergency: boolean;
   onEmergencyChange: (checked: boolean) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  wards: IpdWardOption[];
+  beds: IpdBedOption[];
 }) {
+  const [selectedWard, setSelectedWard] = useState("");
+  const [selectedBed, setSelectedBed] = useState("");
+  const availableBeds = beds.filter((bed) => bed.wardId === selectedWard);
   return (
     <form className={styles.registrationForm} onSubmit={onSubmit}>
       <div className={styles.nameFormRow}>
@@ -298,11 +305,17 @@ function IpdRegistrationForm({
       <div className={styles.formRow}>
         <label className={styles.field}>
           <span>Ward</span>
-          <input name="ward" placeholder="Enter ward" required />
+          <select name="ward" value={selectedWard ? wards.find((ward) => ward.id === selectedWard)?.name ?? "" : ""} onChange={(event) => { setSelectedWard(event.target.value); setSelectedBed(""); }} required>
+            <option value="">Select ward</option>
+            {wards.map((ward) => <option key={ward.id} value={ward.id}>{ward.name}</option>)}
+          </select>
         </label>
         <label className={styles.field}>
-          <span>Bed No</span>
-          <input name="bedNo" placeholder="Enter bed number" />
+          <span>Bed No <small>(optional)</small></span>
+          <select name="bedNo" value={selectedBed} onChange={(event) => setSelectedBed(event.target.value)} disabled={!selectedWard}>
+            <option value="">No bed selected</option>
+            {availableBeds.map((bed) => <option key={bed.id} value={bed.bedNumber}>{bed.bedNumber}</option>)}
+          </select>
         </label>
       </div>
 
@@ -377,22 +390,28 @@ export default function ReceptionDesk() {
   const [admissionsSearch, setAdmissionsSearch] = useState("");
   const [dischargesSearch, setDischargesSearch] = useState("");
   const [emergencyDirectIpd, setEmergencyDirectIpd] = useState(false);
+  const [ipdWards, setIpdWards] = useState<IpdWardOption[]>([]);
+  const [ipdBeds, setIpdBeds] = useState<IpdBedOption[]>([]);
   const [message, setMessage] = useState("");
   const refreshRecords = async () => {
-    const records = await loadReceptionRecords();
+    const [records, masterOptions] = await Promise.all([loadReceptionRecords(), loadIpdMasterOptions()]);
     setOpdPatients(records.opdPatients);
     setAdmissions(records.admissions);
     setDischarges(records.discharges);
+    setIpdWards(masterOptions.wards);
+    setIpdBeds(masterOptions.beds);
   };
 
   useEffect(() => {
     let active = true;
-    loadReceptionRecords()
-      .then((records) => {
+    Promise.all([loadReceptionRecords(), loadIpdMasterOptions()])
+      .then(([records, masterOptions]) => {
         if (!active) return;
         setOpdPatients(records.opdPatients);
         setAdmissions(records.admissions);
         setDischarges(records.discharges);
+        setIpdWards(masterOptions.wards);
+        setIpdBeds(masterOptions.beds);
       })
       .catch((error: unknown) => {
         if (active) setMessage(error instanceof Error ? error.message : "Unable to load hospital records.");
@@ -639,6 +658,8 @@ export default function ReceptionDesk() {
                   Register a direct inpatient admission. Admit existing OPD patients from OPD search.
                 </p>
                 <IpdRegistrationForm
+                  wards={ipdWards}
+                  beds={ipdBeds}
                   emergency={emergencyDirectIpd}
                   onEmergencyChange={(checked) => {
                     setEmergencyDirectIpd(checked);
