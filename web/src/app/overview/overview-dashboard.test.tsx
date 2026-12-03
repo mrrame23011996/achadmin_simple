@@ -53,6 +53,10 @@ const receptionMocks = vi.hoisted(() => {
     admissions: [...state.admissions],
     discharges: [...state.discharges],
   }));
+  const updateOpdPatient = vi.fn(async (input: Record<string, unknown>) => {
+    const patient = state.opdPatients.find((item) => item.patientId === String(input.patientId));
+    if (patient) Object.assign(patient, { name: input.name, age: input.age, gender: input.gender, address: input.address, phone: input.phone });
+  });
   const registerOpdPatient = vi.fn(async (input: Record<string, unknown>) => {
     const record: MockReceptionRecord = {
       id: "OPD-1044",
@@ -121,7 +125,7 @@ const receptionMocks = vi.hoisted(() => {
     }
     return { status: "discharged" };
   });
-  return { state, reset, loadReceptionRecords, registerOpdPatient, registerDirectIpdPatient, admitExistingOpdPatient, dischargeAdmission };
+  return { state, reset, loadReceptionRecords, updateOpdPatient, registerOpdPatient, registerDirectIpdPatient, admitExistingOpdPatient, dischargeAdmission };
 });
 
 type TestStaffMember = { id: string; name: string; role: string };
@@ -192,6 +196,7 @@ vi.mock("@/lib/hospital/reception", () => ({
   loadIpdMasterOptions: vi.fn(async () => ({ wards: [{ id: "ward-1", name: "Medical" }], beds: [{ id: "bed-1", wardId: "ward-1", bedNumber: "12" }] })),
   loadReceptionRecords: receptionMocks.loadReceptionRecords,
   registerOpdPatient: receptionMocks.registerOpdPatient,
+  updateOpdPatient: receptionMocks.updateOpdPatient,
   registerDirectIpdPatient: receptionMocks.registerDirectIpdPatient,
   admitExistingOpdPatient: receptionMocks.admitExistingOpdPatient,
   dischargeAdmission: receptionMocks.dischargeAdmission,
@@ -402,12 +407,32 @@ describe("hospital overview without seeded demo data", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reception" }));
     fillPatientForm("Test OPD Patient");
     fireEvent.click(screen.getByRole("button", { name: "Register OPD patient" }));
-    expect(await screen.findByText("Test OPD Patient")).toBeDefined();
+    expect((await screen.findAllByText("Test OPD Patient")).length).toBeGreaterThan(0);
     expect(await screen.findByText("OPD-1044 · 35 · Female")).toBeDefined();
     expect(receptionMocks.registerOpdPatient).toHaveBeenCalled();
     expect(receptionMocks.loadReceptionRecords).toHaveBeenCalled();
   });
 
+
+  it("edits an OPD patient's registration details without creating another visit", async () => {
+    render(<OverviewDashboard />);
+    fireEvent.click(screen.getByRole("button", { name: "Reception" }));
+    fillPatientForm("Original OPD Name");
+    fireEvent.click(screen.getByRole("button", { name: "Register OPD patient" }));
+    const patientNames = await screen.findAllByText("Original OPD Name");
+    const patientRow = patientNames.map((element) => element.closest("article"))
+      .find((article) => article?.querySelector("button")?.textContent === "Edit");
+    expect(patientRow).toBeDefined();
+    fireEvent.click(within(patientRow as HTMLElement).getByRole("button", { name: "Edit" }));
+    const dialog = screen.getByRole("dialog", { name: "Edit OPD patient details" });
+    fireEvent.change(within(dialog).getByLabelText("Patient name"), { target: { value: "Corrected Patient Name" } });
+    fireEvent.change(within(dialog).getByLabelText("Phone number"), { target: { value: "9876543210" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save corrections" }));
+    await waitFor(() => expect(receptionMocks.updateOpdPatient).toHaveBeenCalledWith(expect.objectContaining({
+      patientId: "patient-1", name: "Corrected Patient Name", phone: "9876543210",
+    })));
+    expect(receptionMocks.state.opdPatients).toHaveLength(1);
+  });
 
   it("creates OPD bills and records payments against the selected OPD visit", async () => {
     render(<OverviewDashboard />);

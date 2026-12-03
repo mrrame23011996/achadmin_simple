@@ -32,6 +32,7 @@ export type BillingPayment = {
   payment_type: string;
   amount: number;
   payment_method: string;
+  transaction_reference?: string | null;
   paid_at: string;
   notes: string | null;
 };
@@ -251,7 +252,7 @@ export async function loadOpdBilling(opdVisitIds: string[]) {
       ? supabase.from("bill_items").select("id,bill_id,service_name,description,quantity,unit_price,line_total").in("bill_id", billIds)
       : Promise.resolve({ data: [], error: null }),
     billIds.length
-      ? supabase.from("payments").select("id,receipt_number,patient_id,bill_id,admission_id,payment_type,amount,payment_method,paid_at,notes").in("bill_id", billIds).order("paid_at", { ascending: false })
+      ? supabase.from("payments").select("id,receipt_number,patient_id,bill_id,admission_id,payment_type,amount,payment_method,transaction_reference,paid_at,notes").in("bill_id", billIds).order("paid_at", { ascending: false })
       : Promise.resolve({ data: [], error: null }),
   ]);
   fail(itemResult.error);

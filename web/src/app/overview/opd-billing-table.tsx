@@ -180,6 +180,12 @@ export default function OpdBillingTable({ visits }: { visits: OpdVisit[] }) {
                     <div className={styles.admissionBillItem} key={bill.id}>
                       <span><strong>{bill.bill_number}</strong> · {money(bill.total_amount)}</span>
                       <small>{due > 0 ? `Due ${money(due)}` : "Paid"} · {bill.status.replace("_", " ")}</small>
+                      {payments.filter((payment) => payment.bill_id === bill.id).map((payment) => (
+                        <small className={styles.paymentHistoryRow} key={payment.id}>
+                          Receipt {payment.receipt_number} · {money(payment.amount)} · {payment.payment_method === "cash" ? "Cash" : payment.payment_method.toUpperCase().replace("_", " ")} · {dateTime(payment.paid_at)}
+                          {payment.transaction_reference ? ` · Ref: ${payment.transaction_reference}` : ""}
+                        </small>
+                      ))}
                       {due > 0 && <button className={styles.textButton} type="button" onClick={() => setDialog({ type: "payment", visit, bill })}>Receive payment</button>}
                     </div>
                   );
@@ -224,7 +230,7 @@ export default function OpdBillingTable({ visits }: { visits: OpdVisit[] }) {
               <form className={styles.registrationForm} onSubmit={submitPayment}>
                 <p className={styles.registrationRule}>Bill total: {money(dialog.bill.total_amount)} · Outstanding: {money(Math.max(0, dialog.bill.total_amount - payments.filter((payment) => payment.bill_id === dialog.bill.id).reduce((sum, payment) => sum + payment.amount, 0)))}</p>
                 <label className={styles.field}>Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" defaultValue={Math.max(0, dialog.bill.total_amount - payments.filter((payment) => payment.bill_id === dialog.bill.id).reduce((sum, payment) => sum + payment.amount, 0)).toFixed(2)} required /></label>
-                <label className={styles.field}>Payment method<select name="method" defaultValue="cash"><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="bank_transfer">Bank transfer</option><option value="cheque">Cheque</option><option value="other">Other</option></select></label>
+                <label className={styles.field}>Payment method<select name="method" defaultValue="cash"><option value="cash">Cash</option><option value="upi">Online · UPI</option><option value="card">Online · Card</option><option value="bank_transfer">Online · Bank transfer</option><option value="cheque">Cheque</option><option value="other">Other</option></select></label>
                 <label className={styles.field}>Transaction reference (optional)<input name="reference" /></label>
                 <label className={styles.field}>Notes (optional)<textarea name="notes" rows={2} /></label>
                 <button className={styles.registerButton} type="submit" disabled={saving}>{saving ? "Saving…" : "Save payment and receipt"}</button>

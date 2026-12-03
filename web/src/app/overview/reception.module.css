@@ -867,9 +867,11 @@
   color: var(--off-white);
   font-size: 11px;
 }
-.admissionBillItem small {
+.admissionBillItem small,
+.paymentHistoryRow {
   color: var(--blue-grey);
   font-size: 10px;
+  line-height: 1.5;
 }
 .admissionBillItem .textButton {
   grid-column: 1 / -1;
