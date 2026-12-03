@@ -908,3 +908,5 @@
 .patientBillingDetails .opdBillingSection > .panelHeading {
   display: none;
 }
+
+.patientRow { flex-wrap: wrap; }
