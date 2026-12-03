@@ -168,6 +168,8 @@ function PatientRegistrationForm({
             min="0"
             name="age"
             placeholder="Age in years"
+            defaultValue={patient?.age ?? ""}
+            readOnly={Boolean(patient)}
             required
             step="1"
             type="number"
@@ -175,7 +177,7 @@ function PatientRegistrationForm({
         </label>
         <label className={styles.field}>
           <span>Gender</span>
-          <select defaultValue="" name="gender" required>
+          <select defaultValue={patient?.gender ?? ""} name="gender" disabled={Boolean(patient)} required>
             <option disabled value="">
               Select gender
             </option>
@@ -219,12 +221,14 @@ function IpdRegistrationForm({
   onSubmit,
   wards,
   beds,
+  patient,
 }: {
   emergency: boolean;
   onEmergencyChange: (checked: boolean) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   wards: IpdWardOption[];
   beds: IpdBedOption[];
+  patient?: OpdPatient;
 }) {
   const [selectedWard, setSelectedWard] = useState("");
   const [selectedBed, setSelectedBed] = useState("");
@@ -251,6 +255,8 @@ function IpdRegistrationForm({
             autoComplete="name"
             name="fullName"
             placeholder="Enter full name"
+            defaultValue={patient?.name ?? ""}
+            readOnly={Boolean(patient)}
             required
           />
         </label>
@@ -286,11 +292,11 @@ function IpdRegistrationForm({
       <div className={styles.formRow}>
         <label className={styles.field}>
           <span>Admission Date</span>
-          <input name="admissionDate" required type="date" />
+          <input name="admissionDate" defaultValue={patient ? new Date().toLocaleDateString("en-CA") : ""} required type="date" />
         </label>
         <label className={styles.field}>
           <span>Admission Time</span>
-          <input name="admissionTime" required type="time" />
+          <input name="admissionTime" defaultValue={patient ? new Date().toTimeString().slice(0, 5) : ""} required type="time" />
         </label>
       </div>
 
@@ -325,12 +331,12 @@ function IpdRegistrationForm({
         <div className={styles.registrationForm}>
           <label className={styles.field}>
             <span>Attender Name</span>
-            <input name="attenderName" placeholder="Enter attender name" required />
+            <input name="attenderName" placeholder="Enter attender name" defaultValue={patient?.name ?? ""} required />
           </label>
           <div className={styles.formRow}>
             <label className={styles.field}>
               <span>Relation</span>
-              <input name="attenderRelation" placeholder="Relation to patient" required />
+              <input name="attenderRelation" placeholder="Relation to patient" defaultValue={patient ? "Self" : ""} required />
             </label>
             <label className={styles.field}>
               <span>Mobile No</span>
@@ -338,6 +344,7 @@ function IpdRegistrationForm({
                 autoComplete="tel"
                 name="attenderMobile"
                 placeholder="Enter mobile number"
+                defaultValue={patient?.phone ?? ""}
                 required
                 type="tel"
               />
@@ -349,6 +356,7 @@ function IpdRegistrationForm({
               autoComplete="street-address"
               name="attenderAddress"
               placeholder="Enter attender address"
+              defaultValue={patient?.address ?? ""}
               required
               rows={3}
             />
@@ -356,7 +364,7 @@ function IpdRegistrationForm({
         </div>
       </fieldset>
 
-      <label className={styles.emergencyToggle}>
+      {!patient && <label className={styles.emergencyToggle}>
         <input
           checked={emergency}
           onChange={(event) => onEmergencyChange(event.target.checked)}
@@ -371,10 +379,10 @@ function IpdRegistrationForm({
           <strong>Emergency admission</strong>
           <small>Mark this direct IPD registration as an emergency.</small>
         </span>
-      </label>
+      </label>}
 
       <button className={styles.registerButton} type="submit">
-        Register IPD patient
+        {patient ? "Complete IPD admission" : "Register IPD patient"}
       </button>
     </form>
   );
@@ -391,6 +399,7 @@ export default function ReceptionDesk() {
   const [admissionsSearch, setAdmissionsSearch] = useState("");
   const [dischargesSearch, setDischargesSearch] = useState("");
   const [emergencyDirectIpd, setEmergencyDirectIpd] = useState(false);
+  const [selectedOpdPatient, setSelectedOpdPatient] = useState<OpdPatient | null>(null);
   const [ipdWards, setIpdWards] = useState<IpdWardOption[]>([]);
   const [ipdBeds, setIpdBeds] = useState<IpdBedOption[]>([]);
   const [ipdFormVersion, setIpdFormVersion] = useState(0);
@@ -470,8 +479,29 @@ export default function ReceptionDesk() {
       setMessage("Complete the required patient details to continue.");
       return;
     }
-    setMessage("Saving IPD admission…");
+    setMessage(selectedOpdPatient ? "Completing IPD admission…" : "Saving IPD admission…");
     try {
+      if (selectedOpdPatient) {
+        const result = await saveOpdAdmission({
+          patientId: selectedOpdPatient.patientId,
+          visitId: selectedOpdPatient.visitId,
+          admissionDate: details.admissionDate ?? "",
+          admissionTime: details.admissionTime ?? "",
+          referringDoctor: details.referringDoctor ?? "",
+          ward: details.ward ?? "",
+          bedNo: details.bedNo ?? "",
+          attenderName: details.attenderName ?? "",
+          attenderRelation: details.attenderRelation ?? "",
+          attenderMobile: details.attenderMobile ?? "",
+          attenderAddress: details.attenderAddress ?? "",
+        });
+        await refreshRecords();
+        setMessage(selectedOpdPatient.name + " admitted successfully. IP No: " + String(result.ip_number));
+        setSelectedOpdPatient(null);
+        setIpdFormVersion((version) => version + 1);
+        form.reset();
+        return;
+      }
       const result = await saveDirectIpdPatient({
         name: details.name, age: details.age, gender: details.gender,
         address: details.address, phone: details.phone,
@@ -491,37 +521,10 @@ export default function ReceptionDesk() {
     }
   }
 
-  async function admitFromOpd(patient: OpdPatient) {
-    const now = new Date();
-    const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-    const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-    const attenderName = window.prompt("Attender name:", patient.name);
-    if (attenderName === null || !attenderName.trim()) return;
-    const attenderRelation = window.prompt("Attender relation:", "Self");
-    if (attenderRelation === null || !attenderRelation.trim()) return;
-    const attenderMobile = window.prompt("Attender mobile number:", patient.phone);
-    if (attenderMobile === null || !attenderMobile.trim()) return;
-    const attenderAddress = window.prompt("Attender address:", patient.address);
-    if (attenderAddress === null || !attenderAddress.trim()) return;
-    const wardChoices = ipdWards.map((item) => item.name).join(", ");
-    const ward = window.prompt(`Ward name (optional). Active wards: ${wardChoices || "none configured"}`, "");
-    if (ward === null) return;
-    const selectedWard = ipdWards.find((item) => item.name.toLowerCase() === ward.trim().toLowerCase());
-    const bedChoices = ipdBeds.filter((item) => item.wardId === selectedWard?.id).map((item) => item.bedNumber).join(", ");
-    const bedNo = window.prompt(`Bed number (optional). Available beds: ${bedChoices || "none available"}`, "");
-    if (bedNo === null) return;
-    setMessage("Saving IPD admission from OPD…");
-    try {
-      const result = await saveOpdAdmission({
-        patientId: patient.patientId, visitId: patient.visitId,
-        admissionDate: date, admissionTime: time, referringDoctor: "",
-        ward, bedNo, attenderName, attenderRelation, attenderMobile, attenderAddress,
-      });
-      await refreshRecords();
-      setMessage(`${patient.name} admitted successfully. IP No: ${String(result.ip_number)}`);
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Unable to admit this OPD patient.");
-    }
+  function admitFromOpd(patient: OpdPatient) {
+    setMessage("");
+    setSelectedOpdPatient(patient);
+    setActiveDepartment("IPD");
   }
 
   async function dischargePatient(admission: Admission) {
@@ -657,14 +660,17 @@ export default function ReceptionDesk() {
                 <div className={styles.panelHeading}>
                   <div>
                     <span className={styles.sectionLabel}>IPD REGISTRATION</span>
-                    <h2 id="ipd-register-title">Register IPD patient</h2>
+                    <h2 id="ipd-register-title">{selectedOpdPatient ? "Complete OPD-to-IPD admission" : "Register IPD patient"}</h2>
                   </div>
                 </div>
                 <p className={styles.registrationRule}>
-                  Register a direct inpatient admission. Admit existing OPD patients from OPD search.
+                  {selectedOpdPatient
+                    ? "Complete the admission details for " + selectedOpdPatient.name + ". Their existing patient and OPD records will be reused."
+                    : "Register a direct inpatient admission. Admit existing OPD patients from OPD search."}
                 </p>
                 <IpdRegistrationForm
-                  key={ipdFormVersion}
+                  key={ipdFormVersion + "-" + (selectedOpdPatient?.visitId ?? "direct")}
+                  patient={selectedOpdPatient ?? undefined}
                   wards={ipdWards}
                   beds={ipdBeds}
                   emergency={emergencyDirectIpd}
