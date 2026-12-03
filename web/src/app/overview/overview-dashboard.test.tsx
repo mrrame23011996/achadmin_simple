@@ -209,7 +209,7 @@ afterEach(() => {
   getUser.mockReset();
   from.mockReset();
   getUser.mockResolvedValue({ data: { user: { id: "owner-id" } }, error: null });
-  from.mockReturnValue({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { role: "owner", is_active: true, web_access_enabled: true }, error: null }) }) }) });
+  from.mockReturnValue({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { role: "owner", is_active: true, web_access_enabled: true }, error: null }), order: async () => ({ data: [], error: null }) }) }) });
   receptionMocks.reset();
   receptionMocks.loadReceptionRecords.mockClear();
   receptionMocks.registerOpdPatient.mockClear();
