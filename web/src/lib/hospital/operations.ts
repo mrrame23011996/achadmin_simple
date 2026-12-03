@@ -14,6 +14,13 @@ type SupplyRow = { id: string; item_code: string; name: string; category: string
 type SupplyRequestRow = { id: string; request_number: string; employee_name: string; department_name: string; inventory_item_id: string; quantity: number; reason: string; status: string };
 type EscalationRow = { id: string; escalation_number: string; origin: string; title: string; description: string; department_name: string; location: string; reported_by_name: string; reported_at: string; due_at: string; seriousness: string; status: string; status_before_completion: string | null; assigned_employee_id: string | null };
 
+type HospitalInfoRow = { id:string; hospital_name:string; registration_number:string|null; address:string|null; phone:string|null; email:string|null; website:string|null };
+type MasterWardRow = { id:string; name:string; code:string; ward_type:string; floor:string|null; is_active:boolean };
+type MasterBedRow = { id:string; ward_id:string; bed_number:string; bed_type:string; daily_tariff:number; is_available:boolean; is_active:boolean };
+type MasterDoctorRow = { id:string; name:string; registration_number:string|null; specialization:string; qualification:string|null; phone:string|null; email:string|null; consultation_fee:number; is_active:boolean };
+type MasterServiceRow = { id:string; code:string; name:string; category:string; description:string|null; is_active:boolean };
+type MasterTariffRow = { id:string; service_id:string; tariff_name:string; amount:number; effective_from:string; is_active:boolean };
+
 const db = () => createClient();
 const throwIfError = (error: { message: string } | null) => { if (error) throw new Error(error.message); };
 const employeeMap = (r: EmployeeRow) => ({ id:r.id, employeeNumber:r.employee_number, name:r.full_name, role:r.job_title, department:r.department_name ?? "", shiftId:r.shift_id, email:r.email ?? "", phone:r.phone ?? "", monthlySalary:Number(r.monthly_salary), active:r.employment_status === "active" });
@@ -227,4 +234,110 @@ export async function toggleEscalationCompletion(input:{id:string;status:string;
   throwIfError(error);
   const {error:eventError}=await client.from("escalation_events").insert({escalation_id:input.id,event_type:completing?"completed":"reopened",details:`Status changed to ${nextStatus}`,actor_user_id:user?.id ?? null});
   throwIfError(eventError);
+}
+
+export async function loadHospitalMaster() {
+  const client = db();
+  const [info, wards, beds, doctors, services, tariffs] = await Promise.all([
+    client.from("hospital_info").select("id,hospital_name,registration_number,address,phone,email,website").limit(1).maybeSingle(),
+    client.from("hospital_wards").select("id,name,code,ward_type,floor,is_active").order("name"),
+    client.from("hospital_beds").select("id,ward_id,bed_number,bed_type,daily_tariff,is_available,is_active").order("bed_number"),
+    client.from("hospital_doctors").select("id,name,registration_number,specialization,qualification,phone,email,consultation_fee,is_active").order("name"),
+    client.from("hospital_services").select("id,code,name,category,description,is_active").order("name"),
+    client.from("hospital_service_tariffs").select("id,service_id,tariff_name,amount,effective_from,is_active").order("effective_from", { ascending: false }),
+  ]);
+  [info, wards, beds, doctors, services, tariffs].forEach((result) => throwIfError(result.error));
+  const hospitalInfo = info.data as HospitalInfoRow | null;
+  return {
+    hospitalInfo: hospitalInfo ? {
+      id:hospitalInfo.id, name:hospitalInfo.hospital_name, registrationNumber:hospitalInfo.registration_number ?? "",
+      address:hospitalInfo.address ?? "", phone:hospitalInfo.phone ?? "", email:hospitalInfo.email ?? "", website:hospitalInfo.website ?? "",
+    } : null,
+    wards: ((wards.data ?? []) as MasterWardRow[]).map((row) => ({
+      id:row.id, name:row.name, code:row.code, wardType:row.ward_type, floor:row.floor ?? "", active:row.is_active,
+    })),
+    beds: ((beds.data ?? []) as MasterBedRow[]).map((row) => ({
+      id:row.id, wardId:row.ward_id, bedNumber:row.bed_number, bedType:row.bed_type,
+      dailyTariff:Number(row.daily_tariff), available:row.is_available, active:row.is_active,
+    })),
+    doctors: ((doctors.data ?? []) as MasterDoctorRow[]).map((row) => ({
+      id:row.id, name:row.name, registrationNumber:row.registration_number ?? "", specialization:row.specialization,
+      qualification:row.qualification ?? "", phone:row.phone ?? "", email:row.email ?? "",
+      consultationFee:Number(row.consultation_fee), active:row.is_active,
+    })),
+    services: ((services.data ?? []) as MasterServiceRow[]).map((row) => ({
+      id:row.id, code:row.code, name:row.name, category:row.category, description:row.description ?? "", active:row.is_active,
+    })),
+    tariffs: ((tariffs.data ?? []) as MasterTariffRow[]).map((row) => ({
+      id:row.id, serviceId:row.service_id, tariffName:row.tariff_name,
+      amount:Number(row.amount), effectiveFrom:row.effective_from, active:row.is_active,
+    })),
+  };
+}
+
+export async function saveHospitalInfo(input:{id?:string;name:string;registrationNumber:string;address:string;phone:string;email:string;website:string}) {
+  const values = {
+    hospital_name:input.name, registration_number:input.registrationNumber || null, address:input.address || null,
+    phone:input.phone || null, email:input.email || null, website:input.website || null, updated_at:new Date().toISOString(),
+  };
+  if (input.id) {
+    const { error } = await db().from("hospital_info").update(values).eq("id",input.id);
+    throwIfError(error);
+  } else {
+    const { error } = await db().from("hospital_info").insert(values);
+    throwIfError(error);
+  }
+}
+
+export async function createHospitalWard(input:{name:string;code:string;wardType:string;floor:string}) {
+  const { error } = await db().from("hospital_wards").insert({
+    name:input.name, code:input.code, ward_type:input.wardType, floor:input.floor || null,
+  });
+  throwIfError(error);
+}
+
+export async function setHospitalWardActive(id:string,active:boolean) {
+  const { error } = await db().from("hospital_wards").update({is_active:active,updated_at:new Date().toISOString()}).eq("id",id);
+  throwIfError(error);
+}
+
+export async function createHospitalBed(input:{wardId:string;bedNumber:string;bedType:string;dailyTariff:number}) {
+  const { error } = await db().from("hospital_beds").insert({
+    ward_id:input.wardId, bed_number:input.bedNumber, bed_type:input.bedType,
+    daily_tariff:input.dailyTariff,
+  });
+  throwIfError(error);
+}
+
+export async function createHospitalDoctor(input:{name:string;registrationNumber:string;specialization:string;qualification:string;phone:string;email:string;consultationFee:number}) {
+  const { error } = await db().from("hospital_doctors").insert({
+    name:input.name, registration_number:input.registrationNumber || null, specialization:input.specialization,
+    qualification:input.qualification || null, phone:input.phone || null, email:input.email || null,
+    consultation_fee:input.consultationFee,
+  });
+  throwIfError(error);
+}
+
+export async function setHospitalDoctorActive(id:string,active:boolean) {
+  const { error } = await db().from("hospital_doctors").update({is_active:active,updated_at:new Date().toISOString()}).eq("id",id);
+  throwIfError(error);
+}
+
+export async function createHospitalService(input:{code:string;name:string;category:string;description:string}) {
+  const { error } = await db().from("hospital_services").insert({
+    code:input.code, name:input.name, category:input.category, description:input.description || null,
+  });
+  throwIfError(error);
+}
+
+export async function setHospitalServiceActive(id:string,active:boolean) {
+  const { error } = await db().from("hospital_services").update({is_active:active,updated_at:new Date().toISOString()}).eq("id",id);
+  throwIfError(error);
+}
+
+export async function createHospitalServiceTariff(input:{serviceId:string;tariffName:string;amount:number;effectiveFrom:string}) {
+  const { error } = await db().from("hospital_service_tariffs").insert({
+    service_id:input.serviceId, tariff_name:input.tariffName, amount:input.amount, effective_from:input.effectiveFrom,
+  });
+  throwIfError(error);
 }

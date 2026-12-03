@@ -267,7 +267,7 @@ export default function AdmissionsBillingTable({ admissions, onRefresh, onDischa
               </section>
               <div className={styles.admissionCardActions}>
                 <button className={styles.admissionActionButton} type="button" onClick={() => setDialog({ type: "edit", admission })}>Edit patient</button>
-                <button className={styles.admissionActionButton} type="button" onClick={() => setDialog({ type: "advance", admission })}>Add advance</button>
+                <button className={styles.admissionActionButton} type="button" aria-label={`Add advance for ${admission.name}`} onClick={() => setDialog({ type: "advance", admission })}>Add advance</button>
                 <button className={styles.admissionDischargeButton} type="button" onClick={() => onDischarge(admission)}>Discharge</button>
               </div>
             </article>

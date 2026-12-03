@@ -8,6 +8,7 @@ import ReceptionDesk from "./reception";
 import EscalationInbox from "./escalation-inbox";
 import EmployeeManagement from "./employee-management";
 import FacilityManagement from "./facility-management";
+import HospitalMaster from "./hospital-master";
 import styles from "./overview.module.css";
 
 type Theme = "night" | "normal";
@@ -15,13 +16,15 @@ type IconName =
   | "overview"
   | "opd"
   | "staff"
-  | "facilities";
+  | "facilities"
+  | "master";
 type MainTab =
   | "overview"
   | "reception"
   | "facilities"
   | "escalations"
-  | "employees";
+  | "employees"
+  | "master";
 
 type Metric = {
   label: string;
@@ -82,6 +85,12 @@ function Icon({ name }: { name: IconName }) {
         <>
           <path d="M4 20V5l8-3 8 3v15H4Z" />
           <path d="M9 20v-5h6v5M8 8h1m6 0h1m-8 3h1m6 0h1" />
+        </>
+      )}
+      {name === "master" && (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 7v10M7 12h10" />
         </>
       )}
     </svg>
@@ -237,6 +246,15 @@ export default function OverviewDashboard() {
             <Icon name="facilities" />
             <span>Facilities</span>
           </button>
+          <button
+            className={`${styles.navItem} ${activeTab === "master" ? styles.activeNavItem : ""}`}
+            type="button"
+            aria-pressed={activeTab === "master"}
+            onClick={() => setActiveTab("master")}
+          >
+            <Icon name="master" />
+            <span>Hospital Master</span>
+          </button>
         </nav>
 
         <div className={styles.topBarActions}>
@@ -353,6 +371,9 @@ export default function OverviewDashboard() {
         </div>
         <div hidden={activeTab !== "employees"}>
           <EmployeeManagement />
+        </div>
+        <div hidden={activeTab !== "master"}>
+          <HospitalMaster />
         </div>
       </main>
     </div>

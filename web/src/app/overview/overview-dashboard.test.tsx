@@ -149,6 +149,16 @@ const operationsMocks = vi.hoisted(() => ({
   createEscalation: vi.fn(async () => undefined),
   assignEscalation: vi.fn(async () => undefined),
   toggleEscalationCompletion: vi.fn(async () => undefined),
+  loadHospitalMaster: vi.fn(async () => ({ hospitalInfo:null, wards:[], beds:[], doctors:[], services:[], tariffs:[] })),
+  saveHospitalInfo: vi.fn(async () => undefined),
+  createHospitalWard: vi.fn(async () => undefined),
+  setHospitalWardActive: vi.fn(async () => undefined),
+  createHospitalBed: vi.fn(async () => undefined),
+  createHospitalDoctor: vi.fn(async () => undefined),
+  setHospitalDoctorActive: vi.fn(async () => undefined),
+  createHospitalService: vi.fn(async () => undefined),
+  setHospitalServiceActive: vi.fn(async () => undefined),
+  createHospitalServiceTariff: vi.fn(async () => undefined),
 }));
 
 vi.mock("@/lib/hospital/operations", () => operationsMocks);
@@ -426,5 +436,15 @@ describe("hospital overview without seeded demo data", () => {
     await waitFor(() => expect(billingMocks.recordAdmissionPayment).toHaveBeenCalledWith(
       expect.objectContaining({ type: "advance", patientId: "patient-2", admissionId: "admission-1", amount: 400, method: "cash" }),
     ));
+  });
+
+  it("opens Hospital Master and exposes all required master sections", async () => {
+    render(<OverviewDashboard />);
+    fireEvent.click(screen.getByRole("button", { name: "Hospital Master" }));
+    expect(await screen.findByText("Maintain core hospital information and operational masters.")).toBeDefined();
+    expect(screen.getByRole("tab", { name: "Hospital Info" })).toBeDefined();
+    expect(screen.getByRole("tab", { name: "Wards & Beds" })).toBeDefined();
+    expect(screen.getByRole("tab", { name: "Doctors" })).toBeDefined();
+    expect(screen.getByRole("tab", { name: "Services & Tariff" })).toBeDefined();
   });
 });
