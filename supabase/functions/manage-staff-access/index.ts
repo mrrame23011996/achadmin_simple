@@ -45,6 +45,18 @@ Deno.serve(async(req:Request)=>{
    const {data:t,error:e}=await admin.from("staff_profiles").select("role").eq("user_id",userId).maybeSingle();if(e)throw e;if(!t||t.role==="owner")return respond({error:"Only staff accounts can be reset here."},403);
    const {error}=await admin.auth.admin.updateUserById(userId,{password});if(error)return respond({error:error.message},400);return respond({message:"Staff password reset. Share the new password securely."});
   }
+  if(action==="link_employee"){
+   const userId=String(p.userId??""),employeeId=String(p.employeeId??"");
+   if(!userId||!employeeId||userId===callerData.user.id)return respond({error:"Choose a staff account and employee record."},400);
+   const {data:t,error:te}=await admin.from("staff_profiles").select("role,employee_id").eq("user_id",userId).maybeSingle();if(te)throw te;
+   if(!t||t.role==="owner"||t.employee_id)return respond({error:"This account cannot be relinked here."},409);
+   const {data:e,error:ee}=await admin.from("employees").select("id,employment_status").eq("id",employeeId).maybeSingle();if(ee)throw ee;
+   if(!e||e.employment_status!=="active")return respond({error:"Select an active employee."},400);
+   const {data:existing,error:xe}=await admin.from("staff_profiles").select("user_id").eq("employee_id",employeeId).maybeSingle();if(xe)throw xe;
+   if(existing)return respond({error:"That employee already has a login account."},409);
+   const {error}=await admin.from("staff_profiles").update({employee_id:employeeId}).eq("user_id",userId);if(error)throw error;
+   return respond({message:"Existing account linked to the Employee Directory record."});
+  }
   if(action==="update"){
    const userId=String(p.userId??""),isActive=p.isActive,staffAppRole=String(p.staffAppRole??""),webAccess=p.webAccessEnabled===true,webRole=String(p.webRole??"staff");
    if(!userId||userId===callerData.user.id)return respond({error:"You cannot change your own owner access."},400);
