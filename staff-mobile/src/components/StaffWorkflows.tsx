@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
 import * as Location from "expo-location";
 import * as LocalAuthentication from "expo-local-authentication";
+import * as ImagePicker from "expo-image-picker";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 type Tab = "Attendance" | "My Requests";
@@ -25,6 +26,8 @@ export default function StaffWorkflows({ tab, supabase, profile, theme, onNotice
   const [values, setValues] = useState<Record<string,string>>({});
   const [leaveType, setLeaveType] = useState("Casual");
   const [priority, setPriority] = useState("Medium");
+  const [selfieFallbackAction, setSelfieFallbackAction] = useState<"check_in" | "check_out" | null>(null);
+  const [selfiePending, setSelfiePending] = useState<any[]>([]);
 
   const loadAttendance = useCallback(async () => {
     const [f,a] = await Promise.all([
@@ -35,6 +38,8 @@ export default function StaffWorkflows({ tab, supabase, profile, theme, onNotice
     else setGeofence(f.data);
     if (a.error) setMessage(a.error.message);
     else setAttendance(a.data);
+    const pendingResult = await supabase.rpc("staff_mobile_my_selfie_attendance_requests");
+    if (!pendingResult.error) setSelfiePending(pendingResult.data ?? []);
   }, [supabase]);
 
   const loadRequests = useCallback(async () => {
@@ -52,34 +57,51 @@ export default function StaffWorkflows({ tab, supabase, profile, theme, onNotice
     else void loadRequests();
   }, [tab, loadAttendance, loadRequests]);
 
-  const mark = async (action: "check_in" | "check_out") => {
+  const submitSelfiePunch = async (action: "check_in" | "check_out") => {
     setBusy(true); setMessage("");
     try {
-      const hardware = await LocalAuthentication.hasHardwareAsync();
-      const enrolled = await LocalAuthentication.isEnrolledAsync();
-      if (!hardware || !enrolled) throw new Error("Set up Face ID or fingerprint on this phone before marking attendance.");
-      const auth = await LocalAuthentication.authenticateAsync({
-        promptMessage: action === "check_in" ? "Verify to check in" : "Verify to check out",
-        cancelLabel: "Cancel", disableDeviceFallback: true,
-      });
-      if (!auth.success) throw new Error("Biometric verification was not completed.");
+      const cameraPermission = await ImagePicker.requestCameraPermissionsAsync();
+      if (!cameraPermission.granted) throw new Error("Allow camera access to submit a selfie attendance request.");
+      const photo = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], cameraType: ImagePicker.CameraType.front, allowsEditing: false, quality: 0.72, exif: false });
+      if (photo.canceled || !photo.assets?.[0]) return;
       const permission = await Location.requestForegroundPermissionsAsync();
-      if (permission.status !== "granted") throw new Error("Allow location access to mark attendance.");
-      const enabled = await Location.hasServicesEnabledAsync();
-      if (!enabled) throw new Error("Turn on your phone's location/GPS and try again.");
+      if (permission.status !== "granted") throw new Error("Allow location access to submit your attendance request.");
+      if (!(await Location.hasServicesEnabledAsync())) throw new Error("Turn on your phone location/GPS and try again.");
       const point = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Highest, mayShowUserSettingsDialog: true });
       if (point.coords.accuracy == null || point.coords.accuracy > 100) throw new Error("GPS accuracy is too low. Move to an open area and try again.");
-      const { data, error } = await supabase.rpc("staff_mobile_mark_attendance", {
-        p_action: action, p_latitude: point.coords.latitude, p_longitude: point.coords.longitude,
-        p_accuracy_meters: point.coords.accuracy,
-      });
+      const response = await fetch(photo.assets[0].uri);
+      const blob = await response.blob();
+      const path = profile.user_id + "/" + Date.now() + ".jpg";
+      const { error: uploadError } = await supabase.storage.from("staff-attendance-selfies").upload(path, blob, { contentType: "image/jpeg", upsert: false });
+      if (uploadError) throw uploadError;
+      const { error } = await supabase.rpc("staff_mobile_submit_selfie_attendance", { p_action: action, p_latitude: point.coords.latitude, p_longitude: point.coords.longitude, p_accuracy_meters: point.coords.accuracy, p_selfie_path: path });
+      if (error) { await supabase.storage.from("staff-attendance-selfies").remove([path]); throw error; }
+      setSelfieFallbackAction(null);
+      setMessage("Selfie submitted. Your punch is pending owner approval and is not yet counted as approved attendance.");
+      const pending = await supabase.rpc("staff_mobile_my_selfie_attendance_requests");
+      if (!pending.error) setSelfiePending(pending.data ?? []);
+    } catch (e) { setMessage(e instanceof Error ? e.message : "Selfie attendance request could not be submitted."); }
+    finally { setBusy(false); }
+  };
+
+  const mark = async (action: "check_in" | "check_out") => {
+    setBusy(true); setMessage(""); setSelfieFallbackAction(null);
+    try {
+      const [hardware, enrolled] = await Promise.all([LocalAuthentication.hasHardwareAsync(), LocalAuthentication.isEnrolledAsync()]);
+      if (!hardware || !enrolled) { setSelfieFallbackAction(action); throw new Error("Fingerprint or face authentication is unavailable. You can submit a selfie for owner approval."); }
+      const auth = await LocalAuthentication.authenticateAsync({ promptMessage: action === "check_in" ? "Fingerprint or face to check in" : "Fingerprint or face to check out", cancelLabel: "Cancel", disableDeviceFallback: true, biometricsSecurityLevel: "strong" });
+      if (!auth.success) { setSelfieFallbackAction(action); throw new Error("Biometric verification failed or was cancelled. You can submit a selfie for owner approval."); }
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== "granted") throw new Error("Allow location access to mark attendance.");
+      if (!(await Location.hasServicesEnabledAsync())) throw new Error("Turn on your phone location/GPS and try again.");
+      const point = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Highest, mayShowUserSettingsDialog: true });
+      if (point.coords.accuracy == null || point.coords.accuracy > 100) throw new Error("GPS accuracy is too low. Move to an open area and try again.");
+      const { error } = await supabase.rpc("staff_mobile_mark_attendance", { p_action: action, p_latitude: point.coords.latitude, p_longitude: point.coords.longitude, p_accuracy_meters: point.coords.accuracy });
       if (error) throw error;
-      setMessage(action === "check_in" ? "Check-in successful. Your location was verified." : "Check-out successful. Your location was verified.");
-      await loadAttendance();
-      onNotice(action === "check_in" ? "Attendance check-in recorded." : "Attendance check-out recorded.");
-    } catch (e) {
-      setMessage(e instanceof Error ? e.message : "Could not mark attendance. Please try again.");
-    } finally { setBusy(false); }
+      setMessage(action === "check_in" ? "Check-in successful. Biometric and location were verified." : "Check-out successful. Biometric and location were verified.");
+      await loadAttendance(); onNotice(action === "check_in" ? "Attendance check-in recorded." : "Attendance check-out recorded.");
+    } catch (e) { setMessage(e instanceof Error ? e.message : "Could not mark attendance. Please try again."); }
+    finally { setBusy(false); }
   };
 
   const update = (key: string, value: string) => setValues(old => ({...old,[key]:value}));
@@ -132,7 +154,7 @@ export default function StaffWorkflows({ tab, supabase, profile, theme, onNotice
 
   if (tab === "Attendance") return <View>
     {section("Attendance")}
-    <Text style={{color:theme.muted,fontSize:12,marginBottom:16}}>Face ID or fingerprint and live GPS are checked before every punch.</Text>
+    <Text style={{color:theme.muted,fontSize:12,marginBottom:16}}>Fingerprint or face authentication is required. Phone PIN/password is not accepted. If biometrics fail, submit a selfie for owner approval.</Text>
     {card(<>
       <Text style={{color:theme.muted,fontSize:10,fontWeight:"800",letterSpacing:1}}>HOSPITAL LOCATION CHECK</Text>
       <Text style={{color:theme.text,fontSize:17,fontWeight:"800",marginTop:8}}>{geofence?.enabled ? "Hospital geofence is active" : "Hospital location setup required"}</Text>
