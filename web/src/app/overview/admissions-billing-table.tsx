@@ -115,7 +115,6 @@ export default function AdmissionsBillingTable({ admissions, onRefresh, onDischa
   useEffect(() => {
     if (dialog?.type !== "bill") return;
     let active = true;
-    setChargeOptionsLoading(true);
     loadIpdChargeOptions(dialog.admission.admissionId)
       .then((options) => { if (active) setChargeOptions(options); })
       .catch((error: unknown) => {
