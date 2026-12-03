@@ -16,7 +16,6 @@ type StaffUser = {
   email_confirmed_at?: string | null;
   last_sign_in_at?: string | null;
 };
-type EmployeeOption = { id: string; employee_number: string; full_name: string; email: string | null; job_title: string; department_name: string | null };
 
 const roleOptions: { value: StaffRole; label: string; description: string; modules: string[] }[] = [
   { value: "admin", label: "Administrator", description: "Broad operational access except owner control", modules: ["Reception", "Admissions", "Billing", "Employees", "Payroll", "Facilities", "Hospital settings"] },
@@ -37,7 +36,6 @@ async function invokeManager(body: Record<string, unknown>) {
 
 export default function UserManagement() {
   const [users, setUsers] = useState<StaffUser[]>([]);
-  const [employees, setEmployees] = useState<EmployeeOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
@@ -51,16 +49,11 @@ export default function UserManagement() {
     setIsLoading(true);
     setError("");
     try {
-      const [result, employeeResult] = await Promise.all([
-        invokeManager({ action: "list" }),
-        createClient().from("employees").select("id,employee_number,full_name,email,job_title,department_name").eq("employment_status", "active").order("full_name"),
-      ]);
-      if (employeeResult.error) throw employeeResult.error;
+      const result = await invokeManager({ action: "list" });
       const rows = result.users ?? [];
       setUsers(rows);
       setRoleDrafts(Object.fromEntries(rows.map((user) => [user.user_id, user.role as StaffRole])));
       setActiveDrafts(Object.fromEntries(rows.map((user) => [user.user_id, user.is_active])));
-      setEmployees((employeeResult.data ?? []) as EmployeeOption[]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to load staff accounts.");
     } finally {
@@ -89,10 +82,9 @@ export default function UserManagement() {
     const displayName = String(data.get("displayName") ?? "").trim();
     const email = String(data.get("email") ?? "").trim();
     const role = String(data.get("role") ?? "staff") as StaffRole;
-    const employeeId = String(data.get("employeeId") ?? "") || null;
     setIsSaving(true); setError(""); setNotice("");
     try {
-      const result = await invokeManager({ action: "invite", displayName, email, role, employeeId });
+      const result = await invokeManager({ action: "invite", displayName, email, role });
       setNotice(result.message ?? "Invitation sent.");
       form.reset(); setShowInvite(false);
       await load();
@@ -155,7 +147,6 @@ export default function UserManagement() {
           <div className={styles.formGrid}>
             <label>Staff name<input name="displayName" required maxLength={100} placeholder="Full name" /></label>
             <label>Email address<input name="email" type="email" required placeholder="name@hospital.com" /></label>
-            <label>Link employee record<select name="employeeId" defaultValue=""><option value="">No employee link</option>{employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.full_name} · {employee.employee_number}</option>)}</select></label>
             <label>Role<select name="role" defaultValue="staff">{roleOptions.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}</select></label>
           </div>
           <p className={styles.helper}>Supabase Auth sends the secure invitation email. Staff set their own password through the invitation link.</p>
