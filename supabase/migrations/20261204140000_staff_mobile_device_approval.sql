@@ -66,9 +66,18 @@ $$;
 
 drop policy if exists staff_mobile_geofence_read on public.staff_mobile_attendance_settings;
 create policy staff_mobile_geofence_read on public.staff_mobile_attendance_settings for select to authenticated using(exists(select 1 from public.staff_mobile_context()));
+create or replace function private.staff_mobile_has_approved_device()
+returns boolean language sql stable security definer set search_path=''
+as $
+ select exists(select 1 from public.staff_mobile_devices
+   where user_id=(select auth.uid()) and status='Approved');
+$;
+revoke all on function private.staff_mobile_has_approved_device() from public,anon;
+grant execute on function private.staff_mobile_has_approved_device() to authenticated;
+
 drop policy if exists staff_selfie_upload_own on storage.objects;
 create policy staff_selfie_upload_own on storage.objects for insert to authenticated with check(
- bucket_id='staff-attendance-selfies' and (storage.foldername(name))[1]=auth.uid()::text and exists(select 1 from public.staff_mobile_devices d where d.user_id=auth.uid() and d.status='Approved')
+ bucket_id='staff-attendance-selfies' and (storage.foldername(name))[1]=auth.uid()::text and private.staff_mobile_has_approved_device()
 );
 revoke all on function public.staff_mobile_register_device(text,text,text) from public,anon;
 revoke all on function public.owner_list_staff_mobile_devices() from public,anon;
