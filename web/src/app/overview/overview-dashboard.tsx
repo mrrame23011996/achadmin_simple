@@ -188,7 +188,7 @@ export default function OverviewDashboard() {
   const [activeTab, setActiveTab] = useState<MainTab>("overview");
   const [signOutNotice, setSignOutNotice] = useState("");
   const [isSigningOut, setIsSigningOut] = useState(false);
-  const [accessReady, setAccessReady] = useState(false);
+  const [accessReady, setAccessReady] = useState(true);
   const currentMinute = useSyncExternalStore(
     subscribeToClock,
     getCurrentMinute,
