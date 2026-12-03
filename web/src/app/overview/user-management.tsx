@@ -11,14 +11,17 @@ type StaffUser = {
   display_name: string;
   username: string | null;
   role: string;
+  staff_app_role: string | null;
+  web_access_enabled: boolean;
   employee_id: string | null;
   is_active: boolean;
-  mobile_access_approved: boolean;
   created_at: string;
   email: string | null;
   email_confirmed_at?: string | null;
   last_sign_in_at?: string | null;
 };
+
+const staffAppRoleOptions = [{value:"reception",label:"Reception staff"},{value:"nursing",label:"Nursing staff"},{value:"clinical",label:"Doctor / Clinical staff"},{value:"billing",label:"Billing staff"},{value:"hr",label:"HR staff"},{value:"facilities",label:"Facilities staff"},{value:"general",label:"General staff"}];
 
 const roleOptions: { value: StaffRole; label: string; description: string; modules: string[] }[] = [
   { value: "admin", label: "Administrator", description: "Broad operational access except owner control", modules: ["Reception", "Admissions", "Billing", "Employees", "Payroll", "Facilities", "Hospital settings"] },
@@ -46,7 +49,9 @@ export default function UserManagement() {
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  const [roleDrafts, setRoleDrafts] = useState<Record<string, StaffRole>>({});
+  const [staffRoleDrafts, setStaffRoleDrafts] = useState<Record<string, string>>({});
+  const [webRoleDrafts, setWebRoleDrafts] = useState<Record<string, StaffRole>>({});
+  const [webAccessDrafts, setWebAccessDrafts] = useState<Record<string, boolean>>({});
   const [activeDrafts, setActiveDrafts] = useState<Record<string, boolean>>({});
   const [geofenceBusy, setGeofenceBusy] = useState(false);
   const [geofenceRadius, setGeofenceRadius] = useState("100");
@@ -67,7 +72,9 @@ export default function UserManagement() {
       if (employeeError) throw employeeError;
       setEmployeeOptions((employees ?? []) as EmployeeOption[]);
       setUsers(rows);
-      setRoleDrafts(Object.fromEntries(rows.map((user) => [user.user_id, user.role as StaffRole])));
+      setStaffRoleDrafts(Object.fromEntries(rows.map((user) => [user.user_id, user.staff_app_role ?? "general"])));
+      setWebRoleDrafts(Object.fromEntries(rows.map((user) => [user.user_id, user.role as StaffRole])));
+      setWebAccessDrafts(Object.fromEntries(rows.map((user) => [user.user_id, user.web_access_enabled])));
       setActiveDrafts(Object.fromEntries(rows.map((user) => [user.user_id, user.is_active])));
       setEmployeeDrafts(Object.fromEntries(rows.map((user) => [user.user_id, user.employee_id ?? ""])));
     } catch (err) {
@@ -107,22 +114,15 @@ export default function UserManagement() {
   const inactiveCount = users.length - activeCount;
 
   async function createStaff(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    const displayName = String(data.get("displayName") ?? "").trim();
-    const username = String(data.get("username") ?? "").trim().toLowerCase();
-    const password = String(data.get("password") ?? "");
-    const role = String(data.get("role") ?? "staff") as StaffRole;
+    event.preventDefault(); const form = event.currentTarget; const data = new FormData(form);
+    const employeeId = String(data.get("employeeId") ?? ""), username = String(data.get("username") ?? "").trim().toLowerCase();
+    const password = String(data.get("password") ?? ""), staffAppRole = String(data.get("staffAppRole") ?? "general");
+    const webAccessEnabled = data.get("webAccessEnabled") === "on", webRole = String(data.get("webRole") ?? "staff") as StaffRole;
     setIsSaving(true); setError(""); setNotice("");
-    try {
-      const result = await invokeManager({ action: "create", displayName, username, password, role });
-      setNotice(result.message ?? "Staff account created.");
-      form.reset(); setShowCreate(false);
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to create staff account.");
-    } finally { setIsSaving(false); }
+    try { const result = await invokeManager({ action:"create", employeeId, username, password, staffAppRole, webAccessEnabled, webRole });
+      setNotice(result.message ?? "Staff account created."); form.reset(); setShowCreate(false); await load();
+    } catch (err) { setError(err instanceof Error ? err.message : "Unable to create staff account."); }
+    finally { setIsSaving(false); }
   }
 
   async function resetPassword(event: FormEvent<HTMLFormElement>, user: StaffUser) {
@@ -139,16 +139,6 @@ export default function UserManagement() {
     } finally { setIsSaving(false); }
   }
 
-  async function setMobileApproval(user: StaffUser, approved: boolean) {
-    setIsSaving(true); setError(""); setNotice("");
-    try {
-      const result = await invokeManager({ action: "set_mobile_approval", userId: user.user_id, approved });
-      setNotice(result.message ?? (approved ? "Mobile access approved." : "Mobile access approval revoked."));
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to update mobile approval.");
-    } finally { setIsSaving(false); }
-  }
 
   async function captureHospitalGeofence() {
     setGeofenceBusy(true); setGeofenceNotice(""); setError("");
@@ -192,28 +182,27 @@ export default function UserManagement() {
     } finally { setReviewBusyId(null); }
   }
 
-  async function saveEmployeeLink(user: StaffUser) {
-    const employeeId = employeeDrafts[user.user_id] || null;
+  async function saveLegacyEmployeeLink(user: StaffUser) {
+    const employeeId = employeeDrafts[user.user_id] ?? "";
+    if (!employeeId || user.employee_id) return;
     setIsSaving(true); setError(""); setNotice("");
     try {
       const result = await invokeManager({ action: "link_employee", userId: user.user_id, employeeId });
-      setNotice(result.message ?? "Employee link updated.");
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to link this employee record.");
-    } finally { setIsSaving(false); }
+      setNotice(result.message ?? "Employee record linked."); await load();
+    } catch (err) { setError(err instanceof Error ? err.message : "Unable to link employee record."); }
+    finally { setIsSaving(false); }
   }
+
   async function saveAccess(user: StaffUser) {
-    const role = roleDrafts[user.user_id] ?? (user.role as StaffRole);
-    const isActive = activeDrafts[user.user_id] ?? user.is_active;
-    setIsSaving(true); setError(""); setNotice("");
-    try {
-      const result = await invokeManager({ action: "update", userId: user.user_id, role, isActive });
-      setNotice(result.message ?? "Staff access updated.");
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to update staff access.");
-    } finally { setIsSaving(false); }
+    const staffAppRole=staffRoleDrafts[user.user_id]??user.staff_app_role??"general";
+    const webAccessEnabled=webAccessDrafts[user.user_id]??user.web_access_enabled;
+    const webRole=webRoleDrafts[user.user_id]??(user.role as StaffRole);
+    const isActive=activeDrafts[user.user_id]??user.is_active;
+    setIsSaving(true);setError("");setNotice("");
+    try { const result=await invokeManager({action:"update",userId:user.user_id,staffAppRole,webAccessEnabled,webRole,isActive});
+      setNotice(result.message??"Staff access updated.");await load();
+    } catch(err){setError(err instanceof Error?err.message:"Unable to update staff access.");}
+    finally{setIsSaving(false);}
   }
 
   return (
@@ -240,15 +229,17 @@ export default function UserManagement() {
 
       {showCreate && (
         <form className={styles.formCard} onSubmit={createStaff}>
-          <h2>Create a staff login</h2>
+          <h2>Create employee login</h2>
           <div className={styles.formGrid}>
-            <label>Staff name<input name="displayName" required maxLength={100} placeholder="Full name" autoComplete="name" /></label>
-            <label>Username<input name="username" required minLength={3} maxLength={30} pattern="[a-zA-Z0-9][a-zA-Z0-9._-]{2,29}" placeholder="e.g. reception01" autoComplete="off" /></label>
+            <label>Employee Directory record<select name="employeeId" required defaultValue=""><option value="" disabled>Select an active employee</option>{employeeOptions.map((employee)=><option key={employee.id} value={employee.id}>{employee.employee_number} · {employee.full_name}{employee.department_name?" · "+employee.department_name:""}</option>)}</select></label>
+            <label>Username<input name="username" required minLength={3} maxLength={30} pattern="[a-zA-Z0-9][a-zA-Z0-9._-]{2,29}" placeholder="e.g. nurse01" autoComplete="off" /></label>
             <label>Initial password<input name="password" type="password" required minLength={12} maxLength={72} autoComplete="new-password" placeholder="At least 12 characters" /></label>
-            <label>Role<select name="role" defaultValue="staff">{roleOptions.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}</select></label>
+            <label>Staff App role<select name="staffAppRole" defaultValue="general">{staffAppRoleOptions.map((role)=><option key={role.value} value={role.value}>{role.label}</option>)}</select></label>
+            <label className={styles.toggle}><input type="checkbox" name="webAccessEnabled" /> Also allow Web App access</label>
+            <label>Web App role<select name="webRole" defaultValue="staff">{roleOptions.map((role)=><option key={role.value} value={role.value}>{role.label}</option>)}</select></label>
           </div>
-          <p className={styles.helper}>The staff member signs in with this username and password. No invitation email is sent. Share the temporary password securely; it is not saved in the hospital records.</p>
-          <div className={styles.actions}><button className={styles.primaryButton} disabled={isSaving} type="submit">{isSaving ? "Creating…" : "Create account"}</button><button className={styles.secondaryButton} type="button" onClick={() => setShowCreate(false)}>Cancel</button></div>
+          <p className={styles.helper}>Every active account receives Staff App access automatically. Web App access is optional. The selected Employee Directory record is used for attendance and requests.</p>
+          <div className={styles.actions}><button className={styles.primaryButton} disabled={isSaving} type="submit">{isSaving?"Creating…":"Create account"}</button><button className={styles.secondaryButton} type="button" onClick={()=>setShowCreate(false)}>Cancel</button></div>
         </form>
       )}
 
@@ -261,7 +252,6 @@ export default function UserManagement() {
           <div className={styles.userList}>
             {filteredUsers.map((user) => {
               const isOwner = user.role === "owner";
-              const role = roleOptions.find((item) => item.value === (roleDrafts[user.user_id] ?? user.role));
               return (
                 <article className={styles.userCard} key={user.user_id}>
                   <div className={styles.identity}>
@@ -269,14 +259,14 @@ export default function UserManagement() {
                     <div><strong>{user.display_name || "Staff account"}</strong><span>{user.username ? `@${user.username}` : (user.email || "Existing account")}</span><small>{user.is_active ? "Access active" : "Access suspended"}{user.last_sign_in_at ? ` · Last login ${new Date(user.last_sign_in_at).toLocaleDateString("en-IN")}` : ""}</small></div>
                   </div>
                   <div className={styles.controls}>
-                    <label>Role<select disabled={isOwner} value={roleDrafts[user.user_id] ?? (user.role as StaffRole)} onChange={(event) => setRoleDrafts((current) => ({ ...current, [user.user_id]: event.target.value as StaffRole }))}>{roleOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
-                    <label className={styles.toggle}><input type="checkbox" disabled={isOwner} checked={activeDrafts[user.user_id] ?? user.is_active} onChange={(event) => setActiveDrafts((current) => ({ ...current, [user.user_id]: event.target.checked }))} /> Access active</label>
-                    {!isOwner && <label>Employee record<select value={employeeDrafts[user.user_id] ?? ""} onChange={(event) => setEmployeeDrafts((current) => ({ ...current, [user.user_id]: event.target.value }))}><option value="">Not linked</option>{employeeOptions.map((employee) => <option key={employee.id} value={employee.id}>{employee.employee_number} · {employee.full_name}{employee.department_name ? " · " + employee.department_name : ""}</option>)}</select></label>}
+                    <label>Staff App role<select disabled={isOwner} value={staffRoleDrafts[user.user_id]??user.staff_app_role??"general"} onChange={(event)=>setStaffRoleDrafts((current)=>({...current,[user.user_id]:event.target.value}))}>{staffAppRoleOptions.map((option)=><option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+                    <label className={styles.toggle}><input type="checkbox" disabled={isOwner} checked={activeDrafts[user.user_id]??user.is_active} onChange={(event)=>setActiveDrafts((current)=>({...current,[user.user_id]:event.target.checked}))}/> Account active</label>
+                    <label className={styles.toggle}><input type="checkbox" disabled={isOwner} checked={webAccessDrafts[user.user_id]??user.web_access_enabled} onChange={(event)=>setWebAccessDrafts((current)=>({...current,[user.user_id]:event.target.checked}))}/> Web App access</label>
+                    {(webAccessDrafts[user.user_id]??user.web_access_enabled)&&<label>Web App role<select disabled={isOwner} value={webRoleDrafts[user.user_id]??(user.role as StaffRole)} onChange={(event)=>setWebRoleDrafts((current)=>({...current,[user.user_id]:event.target.value as StaffRole}))}>{roleOptions.map((option)=><option key={option.value} value={option.value}>{option.label}</option>)}</select></label>}
+                    {user.employee_id ? <div><small>Employee: {employeeOptions.find((item)=>item.id===user.employee_id)?.full_name ?? "Linked employee"}</small></div> : <label>Link existing account to employee<select value={employeeDrafts[user.user_id] ?? ""} onChange={(event)=>setEmployeeDrafts((current)=>({...current,[user.user_id]:event.target.value}))}><option value="">Select employee</option>{employeeOptions.map((employee)=><option key={employee.id} value={employee.id}>{employee.employee_number} · {employee.full_name}</option>)}</select><button className={styles.secondaryButton} type="button" disabled={isSaving || !employeeDrafts[user.user_id]} onClick={()=>void saveLegacyEmployeeLink(user)}>Link employee record</button></label>}
                     <div className={styles.actions}>
-                      {!isOwner && <button className={styles.secondaryButton} disabled={isSaving || (employeeDrafts[user.user_id] ?? "") === (user.employee_id ?? "")} type="button" onClick={() => void saveEmployeeLink(user)}>Save employee link</button>}
-                      {!isOwner && <button className={styles.secondaryButton} disabled={isSaving || ((roleDrafts[user.user_id] ?? user.role) === user.role && (activeDrafts[user.user_id] ?? user.is_active) === user.is_active)} type="button" onClick={() => void saveAccess(user)}>Save access</button>}
-                      {!isOwner && <button className={user.mobile_access_approved ? styles.textButton : styles.secondaryButton} disabled={isSaving || !user.is_active} type="button" onClick={() => void setMobileApproval(user, !user.mobile_access_approved)}>{user.mobile_access_approved ? "Revoke mobile approval" : "Approve mobile app"}</button>}
-                      {!isOwner && <button className={styles.textButton} disabled={isSaving} type="button" onClick={() => { setResetUserId(resetUserId === user.user_id ? null : user.user_id); setError(""); }}>Reset password</button>}
+                      {!isOwner&&<button className={styles.secondaryButton} disabled={isSaving||((staffRoleDrafts[user.user_id]??user.staff_app_role??"general")===(user.staff_app_role??"general")&&(webAccessDrafts[user.user_id]??user.web_access_enabled)===user.web_access_enabled&&(webRoleDrafts[user.user_id]??user.role)===user.role&&(activeDrafts[user.user_id]??user.is_active)===user.is_active)} type="button" onClick={()=>void saveAccess(user)}>Save access settings</button>}
+                      {!isOwner&&<button className={styles.textButton} disabled={isSaving} type="button" onClick={()=>{setResetUserId(resetUserId===user.user_id?null:user.user_id);setError("");}}>Reset password</button>}
                     </div>
                   </div>
                   {resetUserId === user.user_id && (
@@ -285,7 +275,7 @@ export default function UserManagement() {
                       <div className={styles.actions}><button className={styles.primaryButton} disabled={isSaving} type="submit">{isSaving ? "Saving…" : "Set new password"}</button><button className={styles.secondaryButton} type="button" onClick={() => setResetUserId(null)}>Cancel</button></div>
                     </form>
                   )}
-                  {role && <p className={styles.roleSummary}><strong>{role.label} access:</strong> {role.modules.join(" · ")}</p>}
+
                 </article>
               );
             })}

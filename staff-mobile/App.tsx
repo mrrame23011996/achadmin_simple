@@ -6,7 +6,7 @@ import { createClient, type SupabaseClient, type Session } from "@supabase/supab
 
 type Tab = "Home" | "Attendance" | "My Requests" | "Profile";
 type Theme = { bg: string; panel: string; panel2: string; text: string; muted: string; teal: string; line: string; };
-type StaffProfile = { user_id: string; display_name: string; role: string; employee_id: string | null; is_active: boolean; mobile_access_approved: boolean; };
+type StaffProfile = { user_id: string; display_name: string; employee_id: string | null; is_active: boolean; staff_app_role: string; };
 const dark: Theme = { bg: "#0b1724", panel: "#152636", panel2: "#1b3454", text: "#e4edf5", muted: "#9aafc1", teal: "#51c9b9", line: "#29445a" };
 const light: Theme = { bg: "#f3f7f8", panel: "#ffffff", panel2: "#e7f2f1", text: "#152636", muted: "#607789", teal: "#168f83", line: "#d7e3e7" };
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -57,7 +57,7 @@ export default function App() {
     if (!supabase) return;
     setChecking(true);
     const { data, error } = await supabase.from("staff_profiles")
-      .select("user_id,display_name,role,employee_id,is_active,mobile_access_approved")
+      .select("user_id,display_name,staff_app_role,employee_id,is_active")
       .eq("user_id", currentSession.user.id).maybeSingle();
     if (error || !data) {
       setProfile(null); setAccessState("error");
@@ -65,9 +65,9 @@ export default function App() {
     } else if (!data.is_active) {
       setProfile(data); setAccessState("inactive");
       setAuthMessage("Your hospital account is inactive. Please contact the owner.");
-    } else if (!data.mobile_access_approved) {
-      setProfile(data); setAccessState("pending");
-      setAuthMessage("Your account is waiting for one-time mobile approval from the hospital owner.");
+    } else if (!data.staff_app_role || !data.employee_id) {
+      setProfile(data); setAccessState("error");
+      setAuthMessage("Your account is missing a Staff App role or Employee Directory link. Please contact the owner.");
     } else {
       setProfile(data); setAccessState("approved"); setAuthMessage("");
     }
@@ -179,9 +179,9 @@ export default function App() {
       {(tab === "Attendance" || tab === "My Requests") && <StaffWorkflows tab={tab} supabase={supabase!} profile={profile!} theme={theme} onNotice={info} />}
       {tab === "Profile" && <>
         <Text style={[styles.heading, { color: theme.text }]}>Profile</Text><Text style={[styles.small, { color: theme.muted, marginBottom: 18 }]}>Your staff account and app settings.</Text>
-        <View style={[styles.profileCard, { backgroundColor: theme.panel, borderColor: theme.line }]}><View style={[styles.avatar, { backgroundColor: theme.panel2 }]}><Text style={{ color: theme.teal, fontSize: 23 }}>{profile?.display_name?.slice(0, 1) ?? "A"}</Text></View><View><Text style={[styles.actionTitle, { color: theme.text }]}>{profile?.display_name ?? "Staff member"}</Text><Text style={[styles.small, { color: theme.muted }]}>{profile?.role ?? "Staff"}</Text></View></View>
+        <View style={[styles.profileCard, { backgroundColor: theme.panel, borderColor: theme.line }]}><View style={[styles.avatar, { backgroundColor: theme.panel2 }]}><Text style={{ color: theme.teal, fontSize: 23 }}>{profile?.display_name?.slice(0, 1) ?? "A"}</Text></View><View><Text style={[styles.actionTitle, { color: theme.text }]}>{profile?.display_name ?? "Staff member"}</Text><Text style={[styles.small, { color: theme.muted }]}>{profile?.staff_app_role ?? "Staff"}</Text></View></View>
         <Action title="Appearance" subtitle={night ? "Night mode is on" : "Normal mode is on"} icon="◐" theme={theme} onPress={() => setNight(!night)} />
-        <Action title="Mobile access approved" subtitle="Your owner has approved this device account" icon="✓" theme={theme} onPress={() => info("Mobile access approval is managed by the owner in User Management.")} />
+        <Action title="Staff App access active" subtitle="Your owner has created and activated your staff account" icon="✓" theme={theme} onPress={() => info("Staff App access follows your active account and assigned Staff App role.")} />
         <Action title="Sign out" subtitle="End this session securely" icon="↪" theme={theme} onPress={() => void signOut()} />
       </>}
       {!!notice && <View style={[styles.notice, { backgroundColor: theme.panel2 }]}><Text style={[styles.small, { color: theme.text }]}>{notice}</Text></View>}

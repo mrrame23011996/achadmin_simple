@@ -7,7 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 type Tab = "Attendance" | "My Requests";
 type Theme = { bg: string; panel: string; panel2: string; text: string; muted: string; teal: string; line: string };
-type Profile = { user_id: string; display_name: string; role: string; employee_id: string | null; is_active: boolean; mobile_access_approved: boolean };
+type Profile = { user_id: string; display_name: string; staff_app_role: string; employee_id: string | null; is_active: boolean };
 type Item = { id: string; name: string; unit: string };
 type RequestKind = "leave" | "overtime" | "problem" | "supply";
 const inputKeys = ["date", "startDate", "endDate", "startTime", "endTime", "reason", "title", "description", "location", "quantity"] as const;

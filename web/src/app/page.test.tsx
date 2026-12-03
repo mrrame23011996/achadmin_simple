@@ -2,16 +2,17 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 import Home from "./page";
 
-const { replace, refresh, signInWithPassword, resetPasswordForEmail } = vi.hoisted(() => ({
+const { replace, refresh, signInWithPassword, resetPasswordForEmail, from } = vi.hoisted(() => ({
   replace: vi.fn(),
   refresh: vi.fn(),
   signInWithPassword: vi.fn(),
   resetPasswordForEmail: vi.fn(),
+  from: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, refresh }) }));
 vi.mock("@/lib/supabase/browser", () => ({
-  createClient: () => ({ auth: { signInWithPassword, resetPasswordForEmail } }),
+  createClient: () => ({ auth: { signInWithPassword, resetPasswordForEmail, signOut: vi.fn() }, from }),
 }));
 
 afterEach(() => {
@@ -20,6 +21,7 @@ afterEach(() => {
   refresh.mockReset();
   signInWithPassword.mockReset();
   resetPasswordForEmail.mockReset();
+  from.mockReset();
 });
 
 describe("hospital account access page", () => {
@@ -66,7 +68,8 @@ describe("hospital account access page", () => {
   });
 
   it("preserves owner email sign-in and opens the overview", async () => {
-    signInWithPassword.mockResolvedValue({ error: null });
+    signInWithPassword.mockResolvedValue({ data: { user: { id: "owner-id" } }, error: null });
+    from.mockReturnValue({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { role: "owner", is_active: true, web_access_enabled: true }, error: null }) }) }) });
     render(<Home />);
     fireEvent.change(screen.getByLabelText("Username or email"), { target: { value: "owner@hospital.test" } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct-password" } });

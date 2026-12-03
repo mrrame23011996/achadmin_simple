@@ -77,12 +77,18 @@ export default function Home() {
     setNotice("");
     setIsSubmitting(true);
     try {
-      const { error } = await createClient().auth.signInWithPassword({
-        email,
-        password,
-      });
-      if (error) {
-        setNotice(error.message);
+      const client = createClient();
+      const { data: signInData, error } = await client.auth.signInWithPassword({ email, password });
+      if (error || !signInData.user) {
+        setNotice(error?.message ?? "Unable to verify this account.");
+        return;
+      }
+      const { data: access, error: accessError } = await client.from("staff_profiles")
+        .select("role,is_active,web_access_enabled")
+        .eq("user_id", signInData.user.id).maybeSingle();
+      if (accessError || !access || !access.is_active || (access.role !== "owner" && !access.web_access_enabled)) {
+        await client.auth.signOut();
+        setNotice("Web App access has not been enabled for this account. Please contact the hospital owner.");
         return;
       }
 

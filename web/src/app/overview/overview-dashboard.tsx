@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { createClient } from "@/lib/supabase/browser";
 import ReceptionDesk from "./reception";
 import EscalationInbox from "./escalation-inbox";
@@ -188,6 +188,7 @@ export default function OverviewDashboard() {
   const [activeTab, setActiveTab] = useState<MainTab>("overview");
   const [signOutNotice, setSignOutNotice] = useState("");
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const [accessReady, setAccessReady] = useState(true);
   const currentMinute = useSyncExternalStore(
     subscribeToClock,
     getCurrentMinute,
@@ -204,6 +205,33 @@ export default function OverviewDashboard() {
         year: "numeric",
       }).format(now)
     : "Your daily overview";
+
+  useEffect(() => {
+    let active = true;
+    async function verifyWebAccess() {
+      const client = createClient();
+      try {
+        const { data: authData, error: authError } = await client.auth.getUser();
+        if (authError || !authData.user) { router.replace("/"); return; }
+        const { data: profile, error } = await client.from("staff_profiles")
+          .select("role,is_active,web_access_enabled")
+          .eq("user_id", authData.user.id).maybeSingle();
+        if (error || !profile || !profile.is_active || (profile.role !== "owner" && !profile.web_access_enabled)) {
+          await client.auth.signOut();
+          router.replace("/");
+          return;
+        }
+        if (active) setAccessReady(true);
+      } catch {
+        await client.auth.signOut();
+        router.replace("/");
+      }
+    }
+    void verifyWebAccess();
+    return () => { active = false; };
+  }, [router]);
+
+  if (!accessReady) return <main className={styles.appShell} aria-live="polite">Checking account access…</main>;
 
   async function handleSignOut() {
     setSignOutNotice("");
