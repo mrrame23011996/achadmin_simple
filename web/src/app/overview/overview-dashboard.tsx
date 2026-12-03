@@ -15,10 +15,12 @@ import styles from "./overview.module.css";
 type Theme = "night" | "normal";
 type IconName =
   | "overview"
-  | "opd"
-  | "staff"
+  | "reception"
+  | "escalations"
+  | "employees"
   | "facilities"
-  | "master";
+  | "master"
+  | "users";
 type MainTab =
   | "overview"
   | "reception"
@@ -65,40 +67,62 @@ function Icon({ name }: { name: IconName }) {
     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
       {name === "overview" && (
         <>
-          <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
-          <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" />
-          <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" />
-          <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
+          <rect x="3" y="3" width="8" height="8" rx="2" />
+          <rect x="13" y="3" width="8" height="5" rx="1.7" />
+          <rect x="13" y="10" width="8" height="11" rx="2" />
+          <rect x="3" y="13" width="8" height="8" rx="2" />
+          <path d="M6 6h2m8 0h3M6 16h2m8-2h3" />
         </>
       )}
-      {name === "opd" && (
+      {name === "reception" && (
+        <>
+          <path d="M4 5.5h16v13H4z" />
+          <path d="M8 5.5V4h8v1.5M8 10h8M8 13.5h5" />
+          <circle cx="17.5" cy="16.5" r="2.5" />
+          <path d="m16.5 16.5.7.7 1.4-1.5" />
+        </>
+      )}
+      {name === "escalations" && (
+        <>
+          <path d="M12 3.2 21 19H3L12 3.2Z" />
+          <path d="M12 9v4.5m0 2.5h.01" />
+          <path d="M17.5 6.5 20 4" />
+        </>
+      )}
+      {name === "employees" && (
         <>
           <circle cx="9" cy="8" r="3" />
-          <path d="M3.5 20v-1.5a5.5 5.5 0 0 1 11 0V20h-11ZM16 5.5a3 3 0 0 1 0 5.8m1 3.2a4.5 4.5 0 0 1 3.5 4.4V20H18" />
-        </>
-      )}
-      {name === "staff" && (
-        <>
-          <path d="M4 5.5h16v11H9l-5 3v-14Z" />
-          <path d="M8 10h8m-8 3h5" />
+          <path d="M3.5 20v-1.3a5.5 5.5 0 0 1 11 0V20h-11Z" />
+          <circle cx="17.2" cy="9" r="2.2" />
+          <path d="M16.5 14.2a4.5 4.5 0 0 1 4 4.5V20h-3" />
         </>
       )}
       {name === "facilities" && (
         <>
-          <path d="M4 20V5l8-3 8 3v15H4Z" />
-          <path d="M9 20v-5h6v5M8 8h1m6 0h1m-8 3h1m6 0h1" />
+          <path d="M4 21V5.5L12 2l8 3.5V21H4Z" />
+          <path d="M9 21v-5h6v5M8 8h1m6 0h1m-8 4h1m6 0h1" />
+          <path d="M11 5.5h2" />
         </>
       )}
       {name === "master" && (
         <>
-          <circle cx="12" cy="12" r="9" />
-          <path d="M12 7v10M7 12h10" />
+          <path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5v-9Z" />
+          <path d="M4.5 7.8 12 12l7.5-4.2M12 12v8.5" />
+          <path d="M9 8.5h6M9 15.5h6" />
+        </>
+      )}
+      {name === "users" && (
+        <>
+          <circle cx="9" cy="8" r="3" />
+          <circle cx="17" cy="9" r="2.3" />
+          <path d="M2.8 20v-1.2a6.2 6.2 0 0 1 12.4 0V20H2.8Z" />
+          <path d="M16 14.5a4.7 4.7 0 0 1 5.2 4.6V20h-3" />
+          <path d="M18.8 3.5v3m-1.5-1.5h3" />
         </>
       )}
     </svg>
   );
 }
-
 function BrandMark() {
   return (
     <span className={styles.brandMark} aria-hidden="true">
@@ -209,7 +233,7 @@ export default function OverviewDashboard() {
             aria-pressed={activeTab === "overview"}
             onClick={() => setActiveTab("overview")}
           >
-            <Icon name="overview" />
+            <span className={styles.navIcon}><Icon name="overview" /></span>
             <span>Overview</span>
           </button>
           <button
@@ -218,7 +242,7 @@ export default function OverviewDashboard() {
             aria-pressed={activeTab === "reception"}
             onClick={() => setActiveTab("reception")}
           >
-            <Icon name="opd" />
+            <span className={styles.navIcon}><Icon name="reception" /></span>
             <span>Reception</span>
           </button>
           <button
@@ -227,7 +251,7 @@ export default function OverviewDashboard() {
             aria-pressed={activeTab === "escalations"}
             onClick={() => setActiveTab("escalations")}
           >
-            <Icon name="staff" />
+            <span className={styles.navIcon}><Icon name="escalations" /></span>
             <span>Escalations</span>
           </button>
           <button
@@ -236,7 +260,7 @@ export default function OverviewDashboard() {
             aria-pressed={activeTab === "employees"}
             onClick={() => setActiveTab("employees")}
           >
-            <Icon name="staff" />
+            <span className={styles.navIcon}><Icon name="employees" /></span>
             <span>Employees</span>
           </button>
           <button
@@ -245,7 +269,7 @@ export default function OverviewDashboard() {
             aria-pressed={activeTab === "facilities"}
             onClick={() => setActiveTab("facilities")}
           >
-            <Icon name="facilities" />
+            <span className={styles.navIcon}><Icon name="facilities" /></span>
             <span>Facilities</span>
           </button>
           <button
@@ -254,7 +278,7 @@ export default function OverviewDashboard() {
             aria-pressed={activeTab === "master"}
             onClick={() => setActiveTab("master")}
           >
-            <Icon name="master" />
+            <span className={styles.navIcon}><Icon name="master" /></span>
             <span>Hospital Master</span>
           </button>
           <button
@@ -263,7 +287,7 @@ export default function OverviewDashboard() {
             aria-pressed={activeTab === "user-management"}
             onClick={() => setActiveTab("user-management")}
           >
-            <Icon name="staff" />
+            <span className={styles.navIcon}><Icon name="users" /></span>
             <span>User Management</span>
           </button>
         </nav>

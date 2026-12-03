@@ -183,6 +183,7 @@ const billingMocks = vi.hoisted(() => ({
 vi.mock("@/lib/hospital/billing", () => billingMocks);
 
 vi.mock("@/lib/hospital/reception", () => ({
+  loadIpdMasterOptions: vi.fn(async () => ({ wards: [{ id: "ward-1", name: "Medical" }], beds: [{ id: "bed-1", wardId: "ward-1", bedNumber: "12" }] })),
   loadReceptionRecords: receptionMocks.loadReceptionRecords,
   registerOpdPatient: receptionMocks.registerOpdPatient,
   registerDirectIpdPatient: receptionMocks.registerDirectIpdPatient,
@@ -250,7 +251,7 @@ function fillIpdPatientForm(name: string) {
   fireEvent.change(screen.getByLabelText("Ward"), {
     target: { value: "Medical" },
   });
-  fireEvent.change(screen.getByLabelText("Bed No"), {
+  fireEvent.change(screen.getByLabelText("Bed No (optional)"), {
     target: { value: "12" },
   });
   fireEvent.change(screen.getByLabelText("Attender Name"), {
