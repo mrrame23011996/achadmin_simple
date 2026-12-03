@@ -143,7 +143,7 @@ export default function StaffWorkflows({ tab, supabase, profile, theme, onNotice
       {busy ? <ActivityIndicator color={theme.teal} style={{marginTop:12}}/> : null}
     </>)}
     {message ? <Text style={{color:"#d99563",fontSize:12,marginBottom:12}}>{message}</Text> : null}
-    <Text style={{color:theme.text,fontSize:16,fontWeight:"800",marginBottom:10}}>Recent attendance</Text>
+    <Text style={{color:theme.text,fontSize:16,fontWeight:"800",marginBottom:10}}>Today's record</Text>
     {(Array.isArray(attendance) ? attendance : attendance ? [attendance] : []).map((a:any)=>card(<View key={a.id}>
       <Text style={{color:theme.text,fontWeight:"700"}}>{a.attendance_date} · {a.status}</Text>
       <Text style={{color:theme.muted,fontSize:12,marginTop:4}}>In: {a.check_in_at?new Date(a.check_in_at).toLocaleTimeString():"—"}  Out: {a.check_out_at?new Date(a.check_out_at).toLocaleTimeString():"—"}</Text>
