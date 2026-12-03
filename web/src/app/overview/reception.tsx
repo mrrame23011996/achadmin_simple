@@ -228,7 +228,8 @@ function IpdRegistrationForm({
 }) {
   const [selectedWard, setSelectedWard] = useState("");
   const [selectedBed, setSelectedBed] = useState("");
-  const availableBeds = beds.filter((bed) => bed.wardId === selectedWard);
+  const selectedWardId = wards.find((ward) => ward.name === selectedWard)?.id ?? "";
+  const availableBeds = beds.filter((bed) => bed.wardId === selectedWardId);
   return (
     <form className={styles.registrationForm} onSubmit={onSubmit}>
       <div className={styles.nameFormRow}>
@@ -305,9 +306,9 @@ function IpdRegistrationForm({
       <div className={styles.formRow}>
         <label className={styles.field}>
           <span>Ward</span>
-          <select name="ward" value={selectedWard ? wards.find((ward) => ward.id === selectedWard)?.name ?? "" : ""} onChange={(event) => { setSelectedWard(event.target.value); setSelectedBed(""); }} required>
+          <select name="ward" value={selectedWard} onChange={(event) => { setSelectedWard(event.target.value); setSelectedBed(""); }} required>
             <option value="">Select ward</option>
-            {wards.map((ward) => <option key={ward.id} value={ward.id}>{ward.name}</option>)}
+            {wards.map((ward) => <option key={ward.id} value={ward.name}>{ward.name}</option>)}
           </select>
         </label>
         <label className={styles.field}>
