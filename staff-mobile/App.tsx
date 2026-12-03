@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { AppState, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, ActivityIndicator } from "react-native";
+import { AppState, Platform, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, ActivityIndicator } from "react-native";
+import * as Crypto from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
 import StaffWorkflows from "./src/components/StaffWorkflows";
 import { createClient, type SupabaseClient, type Session } from "@supabase/supabase-js";
@@ -44,7 +45,7 @@ export default function App() {
   const [profile, setProfile] = useState<StaffProfile | null>(null);
   const [checking, setChecking] = useState(true);
   const [signingIn, setSigningIn] = useState(false);
-  const [accessState, setAccessState] = useState<"signed_out" | "approved" | "pending" | "inactive" | "error">("signed_out");
+  const [accessState, setAccessState] = useState<"signed_out" | "approved" | "pending" | "revoked" | "inactive" | "error">("signed_out");
   const [authMessage, setAuthMessage] = useState("");
   const theme = night ? dark : light;
   const tabs: Tab[] = ["Home", "Attendance", "My Requests", "Profile"];
@@ -69,7 +70,31 @@ export default function App() {
       setProfile(data); setAccessState("error");
       setAuthMessage("Your account is missing a Staff App role or Employee Directory link. Please contact the owner.");
     } else {
-      setProfile(data); setAccessState("approved"); setAuthMessage("");
+      setProfile(data);
+      try {
+        let deviceKey = await SecureStore.getItemAsync("atharva_staff_device_key");
+        if (!deviceKey) {
+          deviceKey = Crypto.randomUUID();
+          await SecureStore.setItemAsync("atharva_staff_device_key", deviceKey);
+        }
+        const { data: device, error: deviceError } = await supabase.rpc("staff_register_mobile_device", {
+          p_device_key: deviceKey,
+          p_device_name: Platform.OS === "ios" ? "iPhone / iPad" : "Android phone",
+          p_platform: Platform.OS,
+        });
+        if (deviceError) throw deviceError;
+        const status = device?.status;
+        if (status === "approved") {
+          setAccessState("approved"); setAuthMessage("");
+        } else if (status === "revoked") {
+          setAccessState("revoked"); setAuthMessage("This phone's access was revoked by the hospital owner. Contact the owner.");
+        } else {
+          setAccessState("pending"); setAuthMessage("Your phone approval request has been sent to the owner. You can use the app after approval.");
+        }
+      } catch (deviceError) {
+        setAccessState("error");
+        setAuthMessage(deviceError instanceof Error ? deviceError.message : "Unable to register this phone for approval.");
+      }
     }
     setChecking(false);
   }
@@ -138,9 +163,9 @@ export default function App() {
     </View>
     <View style={styles.authWrap}>
       <View style={[styles.authCard, { backgroundColor: theme.panel, borderColor: theme.line }]}>
-        <Text style={[styles.eyebrow, { color: theme.teal }]}>{accessState === "pending" ? "OWNER APPROVAL REQUIRED" : accessState === "inactive" ? "ACCOUNT INACTIVE" : "STAFF SIGN IN"}</Text>
-        <Text style={[styles.heading, { color: theme.text }]}>{accessState === "pending" ? "Almost there." : accessState === "inactive" ? "Access paused." : "Welcome to Atharva."}</Text>
-        <Text style={[styles.small, { color: theme.muted, marginBottom: 18 }]}>{accessState === "pending" ? "Your owner must approve this staff account once before mobile access is enabled." : accessState === "inactive" ? authMessage : "Sign in with the username and password created by your hospital owner."}</Text>
+        <Text style={[styles.eyebrow, { color: theme.teal }]}>{accessState === "pending" ? "PHONE APPROVAL REQUIRED" : accessState === "revoked" ? "PHONE ACCESS REVOKED" : accessState === "inactive" ? "ACCOUNT INACTIVE" : "STAFF SIGN IN"}</Text>
+        <Text style={[styles.heading, { color: theme.text }]}>{accessState === "pending" ? "Your phone is awaiting approval." : accessState === "revoked" ? "This phone is blocked." : accessState === "inactive" ? "Access paused." : "Welcome to Atharva."}</Text>
+        <Text style={[styles.small, { color: theme.muted, marginBottom: 18 }]}>{accessState === "pending" ? "Your request has been sent to Requests & Escalations. This phone cannot access staff functions until the owner approves it." : accessState === "revoked" ? authMessage : accessState === "inactive" ? authMessage : "Sign in with the username and password created by your hospital owner."}</Text>
         {(!session || accessState === "error") && <>
           <Text style={[styles.fieldLabel, { color: theme.text }]}>Username</Text>
           <TextInput value={identifier} onChangeText={setIdentifier} autoCapitalize="none" autoCorrect={false} placeholder="Enter your username" placeholderTextColor={theme.muted} style={[styles.input, { color: theme.text, borderColor: theme.line, backgroundColor: theme.bg }]} />
@@ -148,7 +173,7 @@ export default function App() {
           <TextInput value={password} onChangeText={setPassword} secureTextEntry placeholder="Enter your password" placeholderTextColor={theme.muted} style={[styles.input, { color: theme.text, borderColor: theme.line, backgroundColor: theme.bg }]} />
           <TouchableOpacity disabled={signingIn} onPress={() => void signIn()} style={[styles.primary, { backgroundColor: theme.teal, opacity: signingIn ? 0.6 : 1 }]}><Text style={styles.primaryText}>{signingIn ? "Signing in…" : "Sign in securely"}</Text></TouchableOpacity>
         </>}
-        {accessState === "pending" && <TouchableOpacity onPress={() => session && void checkStaffAccess(session)} style={[styles.primary, { backgroundColor: theme.teal }]}><Text style={styles.primaryText}>Check approval status</Text></TouchableOpacity>}
+        {(accessState === "pending" || accessState === "revoked") && <TouchableOpacity onPress={() => session && void checkStaffAccess(session)} style={[styles.primary, { backgroundColor: theme.teal }]}><Text style={styles.primaryText}>Check approval status</Text></TouchableOpacity>}
         {!!authMessage && accessState !== "inactive" && <Text style={[styles.small, { color: "#e6a36c", marginTop: 14 }]}>{authMessage}</Text>}
         {session && <TouchableOpacity onPress={() => void signOut()} style={[styles.secondary, { borderColor: theme.line }]}><Text style={[styles.secondaryText, { color: theme.text }]}>Sign out</Text></TouchableOpacity>}
       </View>
