@@ -17,7 +17,7 @@ type Theme = "night" | "normal";
 type IconName =
   | "overview"
   | "reception"
-  | "requests"
+  | "escalations"
   | "employees"
   | "facilities"
   | "master"
@@ -27,7 +27,7 @@ type MainTab =
   | "overview"
   | "reception"
   | "facilities"
-  | "escalations"
+  | "requests"
   | "employees"
   | "master"
   | "user-management"
