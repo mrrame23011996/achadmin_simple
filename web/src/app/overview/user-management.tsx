@@ -180,7 +180,7 @@ export default function UserManagement() {
                     <label className={styles.toggle}><input type="checkbox" disabled={isOwner} checked={activeDrafts[user.user_id] ?? user.is_active} onChange={(event) => setActiveDrafts((current) => ({ ...current, [user.user_id]: event.target.checked }))} /> Access active</label>
                     <div className={styles.actions}>
                       {!isOwner && <button className={styles.secondaryButton} disabled={isSaving || ((roleDrafts[user.user_id] ?? user.role) === user.role && (activeDrafts[user.user_id] ?? user.is_active) === user.is_active)} type="button" onClick={() => void saveAccess(user)}>Save access</button>}
-                      {!isOwner && user.username && <button className={styles.textButton} disabled={isSaving} type="button" onClick={() => { setResetUserId(resetUserId === user.user_id ? null : user.user_id); setError(""); }}>Reset password</button>}
+                      {!isOwner && <button className={styles.textButton} disabled={isSaving} type="button" onClick={() => { setResetUserId(resetUserId === user.user_id ? null : user.user_id); setError(""); }}>Reset password</button>}
                     </div>
                   </div>
                   {resetUserId === user.user_id && (
