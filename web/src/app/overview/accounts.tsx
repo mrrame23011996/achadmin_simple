@@ -11,8 +11,6 @@ type PatientRow = { id: string; full_name: string; phone: string | null };
 type Section = "Bills" | "Collections" | "Expenses" | "Reports";
 
 const money = (value: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(value);
-const today = () => new Date().toISOString().slice(0, 10);
-const firstDay = () => { const date = new Date(); date.setDate(1); return date.toISOString().slice(0, 10); };
 
 export default function Accounts() {
   const [section, setSection] = useState<Section>("Bills");
@@ -20,8 +18,9 @@ export default function Accounts() {
   const [payments, setPayments] = useState<PaymentRow[]>([]);
   const [expenses, setExpenses] = useState<ExpenseRow[]>([]);
   const [patients, setPatients] = useState<Record<string, PatientRow>>({});
-  const [from, setFrom] = useState(firstDay);
-  const [to, setTo] = useState(today);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [todayDate, setTodayDate] = useState("");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -29,6 +28,7 @@ export default function Accounts() {
   const [showExpenseForm, setShowExpenseForm] = useState(false);
 
   const load = useCallback(async () => {
+    if (!from || !to) return;
     setLoading(true); setError("");
     try {
       const db = createClient();
@@ -56,6 +56,15 @@ export default function Accounts() {
     } finally { setLoading(false); }
   }, [from, to]);
 
+  useEffect(() => {
+    void Promise.resolve().then(() => {
+      const now = new Date();
+      const date = now.toISOString().slice(0, 10);
+      setTodayDate(date);
+      setTo(date);
+      setFrom(date.slice(0, 8) + "01");
+    });
+  }, []);
   useEffect(() => { void Promise.resolve().then(() => load()); }, [load]);
 
   const filteredBills = useMemo(() => bills.filter((bill) => {
@@ -101,7 +110,7 @@ export default function Accounts() {
     </div>
     <div className={styles.filters}>
       <label>From <input type="date" value={from} max={to} onChange={(event) => setFrom(event.target.value)} /></label>
-      <label>To <input type="date" value={to} min={from} max={today()} onChange={(event) => setTo(event.target.value)} /></label>
+      <label>To <input type="date" value={to} min={from} max={todayDate} onChange={(event) => setTo(event.target.value)} /></label>
       {(section === "Bills" || section === "Collections") && <label className={styles.search}>Search <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Patient, bill or receipt no." /></label>}
       {section === "Expenses" && <button type="button" className={styles.primary} onClick={() => setShowExpenseForm((value) => !value)}>{showExpenseForm ? "Close" : "+ Add expense"}</button>}
     </div>
@@ -118,7 +127,7 @@ export default function Accounts() {
       </tbody></table></div>}
       {section === "Expenses" && <>
         {showExpenseForm && <form className={styles.expenseForm} onSubmit={saveExpense}>
-          <label>Date<input name="expense_date" type="date" defaultValue={today()} required /></label>
+          <label>Date<input name="expense_date" type="date" defaultValue={todayDate} required /></label>
           <label>Category<select name="category" defaultValue="General"><option>General</option><option>Salary</option><option>Medical supplies</option><option>Utilities</option><option>Maintenance</option><option>Rent</option><option>Other</option></select></label>
           <label className={styles.wide}>Description<input name="description" required placeholder="What was the expense for?" /></label>
           <label>Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required /></label>
