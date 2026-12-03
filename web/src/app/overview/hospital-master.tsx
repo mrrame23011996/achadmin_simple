@@ -2,7 +2,6 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import {
-  createHospitalBed,
   createHospitalDoctor,
   createHospitalService,
   createHospitalServiceTariff,
@@ -39,7 +38,6 @@ export default function HospitalMaster() {
   const [services,setServices] = useState<Service[]>([]);
   const [tariffs,setTariffs] = useState<Tariff[]>([]);
   const [showWardForm,setShowWardForm] = useState(false);
-  const [showBedForm,setShowBedForm] = useState(false);
   const [showDoctorForm,setShowDoctorForm] = useState(false);
   const [showServiceForm,setShowServiceForm] = useState(false);
   const [showTariffForm,setShowTariffForm] = useState(false);
@@ -95,28 +93,15 @@ export default function HospitalMaster() {
       event.preventDefault();
       const form=event.currentTarget; const data=new FormData(form);
       const name=String(data.get("name") ?? "").trim();
-      const code=String(data.get("code") ?? "").trim().toUpperCase();
-      const wardType=String(data.get("wardType") ?? "").trim();
-      if(!name||!code||!wardType){setMessage("Complete the ward name, code, and type.");return;}
-      try { await createHospitalWard({name,code,wardType,floor:String(data.get("floor") ?? "").trim()}); await reload(); setShowWardForm(false); form.reset(); setMessage(`${name} ward added.`); }
+      const totalBeds=Number(data.get("totalBeds"));
+      if(!name||!Number.isInteger(totalBeds)||totalBeds<1||totalBeds>500){setMessage("Enter a ward name and a total bed count between 1 and 500.");return;}
+      try { await createHospitalWard({name,totalBeds}); await reload(); setShowWardForm(false); form.reset(); setMessage(`${name} ward added with ${totalBeds} beds.`); }
       catch(error){setMessage(error instanceof Error?error.message:"Unable to add ward.");}
     }
 
     async function toggleWard(id:string,active:boolean) {
       try { await setHospitalWardActive(id,!active); await reload(); setMessage(`Ward ${active?"deactivated":"activated"}.`); }
       catch(error){setMessage(error instanceof Error?error.message:"Unable to update ward.");}
-    }
-
-    async function addBed(event:FormEvent<HTMLFormElement>) {
-      event.preventDefault();
-      const form=event.currentTarget; const data=new FormData(form);
-      const wardId=String(data.get("wardId") ?? "");
-      const bedNumber=String(data.get("bedNumber") ?? "").trim();
-      const bedType=String(data.get("bedType") ?? "").trim();
-      const dailyTariff=Number(data.get("dailyTariff"));
-      if(!wardId||!bedNumber||!bedType||!Number.isFinite(dailyTariff)||dailyTariff<0){setMessage("Complete the bed details and enter a valid tariff.");return;}
-      try { await createHospitalBed({wardId,bedNumber,bedType,dailyTariff}); await reload(); setShowBedForm(false); form.reset(); setMessage(`Bed ${bedNumber} added.`); }
-      catch(error){setMessage(error instanceof Error?error.message:"Unable to add bed.");}
     }
 
     async function addDoctor(event:FormEvent<HTMLFormElement>) {
@@ -211,29 +196,16 @@ export default function HospitalMaster() {
             <>
               <div className={styles.panelHeading}>
                 <div><span className={styles.sectionLabel}>CAPACITY</span><h2>Wards & Beds</h2><p>{wards.length} wards · {beds.length} beds</p></div>
-                <div className={styles.headingActions}>
-                  <button className={styles.secondaryButton} type="button" onClick={()=>setShowBedForm((v)=>!v)} disabled={!wards.length}>Add Bed</button>
-                  <button className={styles.primaryButton} type="button" onClick={()=>setShowWardForm((v)=>!v)}>Add Ward</button>
-                </div>
+                <button className={styles.primaryButton} type="button" onClick={()=>setShowWardForm((v)=>!v)}>Add Ward</button>
               </div>
               {showWardForm && <form className={styles.inlineForm} onSubmit={addWard}>
                 <label><span>Ward name *</span><input name="name" required /></label>
-                <label><span>Code *</span><input name="code" required /></label>
-                <label><span>Type *</span><input name="wardType" placeholder="General / ICU / Private" required /></label>
-                <label><span>Floor</span><input name="floor" /></label>
+                <label><span>Total beds *</span><input name="totalBeds" type="number" min="1" max="500" step="1" defaultValue="1" required /></label>
                 <button className={styles.primaryButton} type="submit">Save Ward</button>
-              </form>}
-              {showBedForm && <form className={styles.inlineForm} onSubmit={addBed}>
-                <label><span>Ward *</span><select name="wardId" required><option value="">Select ward</option>{wards.filter((w)=>w.active).map((w)=><option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
-                <label><span>Bed number *</span><input name="bedNumber" required /></label>
-                <label><span>Bed type *</span><input name="bedType" placeholder="General / ICU / Deluxe" required /></label>
-                <label><span>Daily tariff</span><input name="dailyTariff" type="number" min="0" step="0.01" defaultValue="0" /></label>
-                <button className={styles.primaryButton} type="submit">Save Bed</button>
               </form>}
               <div className={styles.cardGrid}>
                 {wards.map((ward)=><article className={styles.masterCard} key={ward.id}>
                   <div className={styles.cardTitle}><strong>{ward.name}</strong><span className={ward.active?styles.activeStatus:styles.inactiveStatus}>{ward.active?"Active":"Inactive"}</span></div>
-                  <p>{ward.code} · {ward.wardType}{ward.floor?` · Floor ${ward.floor}`:""}</p>
                   <p>{beds.filter((bed)=>bed.wardId===ward.id).length} beds</p>
                   <button className={styles.secondaryButton} type="button" onClick={()=>void toggleWard(ward.id,ward.active)}>{ward.active?"Deactivate":"Activate"}</button>
                 </article>)}
