@@ -70,9 +70,9 @@ export default function StaffWorkflows({ tab, supabase, profile, theme, onNotice
       const point = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Highest, mayShowUserSettingsDialog: true });
       if (point.coords.accuracy == null || point.coords.accuracy > 100) throw new Error("GPS accuracy is too low. Move to an open area and try again.");
       const response = await fetch(photo.assets[0].uri);
-      const blob = await response.blob();
+      const fileBuffer = await response.arrayBuffer();
       const path = profile.user_id + "/" + Date.now() + ".jpg";
-      const { error: uploadError } = await supabase.storage.from("staff-attendance-selfies").upload(path, blob, { contentType: "image/jpeg", upsert: false });
+      const { error: uploadError } = await supabase.storage.from("staff-attendance-selfies").upload(path, fileBuffer, { contentType: "image/jpeg", upsert: false });
       if (uploadError) throw uploadError;
       const { error } = await supabase.rpc("staff_mobile_submit_selfie_attendance", { p_action: action, p_latitude: point.coords.latitude, p_longitude: point.coords.longitude, p_accuracy_meters: point.coords.accuracy, p_selfie_path: path });
       if (error) { await supabase.storage.from("staff-attendance-selfies").remove([path]); throw error; }
