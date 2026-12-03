@@ -188,6 +188,18 @@ export async function registerOpdPatient(input: PatientInput) {
   return data as Record<string, unknown>;
 }
 
+export async function updateOpdPatient(input: {
+  patientId: string; name: string; age: number; gender: string; address: string; phone: string;
+}) {
+  const { data, error } = await createClient().from("patients").update({
+    full_name: input.name.trim(), age: input.age, gender: input.gender.trim(),
+    address: input.address.trim(), phone: input.phone.trim() || null,
+    updated_at: new Date().toISOString(),
+  }).eq("id", input.patientId).select("id").single();
+  throwIfError(error);
+  if (!data) throw new Error("Patient record was not updated.");
+}
+
 export async function registerDirectIpdPatient(input: IpdInput) {
   const { data, error } = await createClient().rpc("register_direct_ipd_patient", {
     p_name: input.name,
