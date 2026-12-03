@@ -9,7 +9,7 @@ type Theme = { bg: string; panel: string; panel2: string; text: string; muted: s
 type StaffProfile = { user_id: string; display_name: string; employee_id: string | null; is_active: boolean; staff_app_role: string; };
 const dark: Theme = { bg: "#0b1724", panel: "#152636", panel2: "#1b3454", text: "#e4edf5", muted: "#9aafc1", teal: "#51c9b9", line: "#29445a" };
 const light: Theme = { bg: "#f3f7f8", panel: "#ffffff", panel2: "#e7f2f1", text: "#152636", muted: "#607789", teal: "#168f83", line: "#d7e3e7" };
-const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
+const mobileRequestHeaders: Record<string, string> = {};\nconst supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 const supabase: SupabaseClient | null = supabaseUrl && supabaseAnonKey
   ? createClient(supabaseUrl, supabaseAnonKey, {

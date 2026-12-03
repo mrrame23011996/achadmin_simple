@@ -61,7 +61,7 @@ language sql stable security definer set search_path=public,auth as $$
  select p.user_id,p.employee_id,p.display_name,coalesce(e.department_name,'General')
  from public.staff_profiles p join public.employees e on e.id=p.employee_id
  where p.user_id=auth.uid() and p.is_active and p.staff_app_role is not null and e.employment_status='active'
- and exists(select 1 from public.staff_mobile_devices d where d.user_id=p.user_id and d.status='Approved')
+ and exists(select 1 from public.staff_mobile_devices d where d.user_id=p.user_id and d.device_id=coalesce(current_setting('request.headers',true)::json->>'x-ach-device-id','') and d.status='Approved')
 $$;
 
 drop policy if exists staff_mobile_geofence_read on public.staff_mobile_attendance_settings;
