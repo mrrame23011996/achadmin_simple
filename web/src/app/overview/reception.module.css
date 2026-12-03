@@ -910,3 +910,49 @@
 }
 
 .patientRow { flex-wrap: wrap; }
+
+
+/* Print documents: independent of the application's dark/light screen theme. */
+.printDocumentHeading { display: grid; gap: 4px; margin-bottom: 16px; text-align: center; }
+.printDocumentHeading strong { font-size: 18px; letter-spacing: .08em; }
+.printDocumentHeading span { font-size: 13px; font-weight: 700; letter-spacing: .08em; }
+.printPatientDetails { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 18px; margin: 14px 0 18px; font-size: 10pt; }
+.printItemsTable { width: 100%; border-collapse: collapse; font-size: 9pt; }
+.printItemsTable th, .printItemsTable td { padding: 7px 6px; border: 1px solid #777; text-align: left; vertical-align: top; }
+.printItemsTable th { background: #eee !important; color: #111 !important; }
+.printItemsTable td small { display: block; margin-top: 3px; color: #444; }
+.printTotals { width: 48%; margin: 14px 0 0 auto; font-size: 10pt; }
+.printTotals p { display: flex; justify-content: space-between; margin: 5px 0; }
+.printGrandTotal { padding-top: 7px; border-top: 1px solid #333; font-size: 12pt; }
+.printSubheading { margin: 18px 0 8px; font-size: 11pt; }
+.printSignature { display: flex; justify-content: space-between; margin-top: 44px; font-size: 9pt; }
+.printSignature span { min-width: 34%; padding-top: 8px; border-top: 1px solid #333; text-align: center; }
+.ipdFormActions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.printButton { min-height: 42px; border: 1px solid var(--teal); border-radius: 8px; background: transparent; color: var(--teal); font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
+.printDocument { display: none; }
+
+@page ipdA4 { size: A4 portrait; margin: 12mm; }
+@page opdA5 { size: A5 landscape; margin: 8mm; }
+
+@media print {
+  body * { visibility: hidden !important; }
+  body:has(.printDocument[data-print-page="ipd"]) * { visibility: hidden !important; }
+  body:has(.printDocument[data-print-page="opd"]) * { visibility: hidden !important; }
+  .printDocument { display: block !important; position: absolute; inset: 0 auto auto 0; width: 100%; padding: 0; background: #fff !important; color: #111 !important; font-family: Arial, sans-serif; }
+  .printDocument, .printDocument * { visibility: visible !important; }
+  .printDocument[data-print-page="ipd"] { page: ipdA4; }
+  .printDocument[data-print-page="opd"] { page: opdA5; }
+  .ipdRegistrationPrint { page: ipdA4; position: absolute; inset: 0; width: 100%; padding: 0; background: #fff !important; color: #111 !important; }
+  .ipdRegistrationPrint, .ipdRegistrationPrint * { visibility: visible !important; }
+  .ipdRegistrationPrint .field, .ipdRegistrationPrint .attenderDetails legend { color: #111 !important; }
+  .ipdRegistrationPrint input, .ipdRegistrationPrint select, .ipdRegistrationPrint textarea { color: #111 !important; background: #fff !important; border: 1px solid #777 !important; -webkit-text-fill-color: #111 !important; }
+  .ipdRegistrationPrint .printDocumentHeading { display: grid !important; }
+  .ipdRegistrationPrint button, .ipdRegistrationPrint .emergencyToggle > input { visibility: hidden !important; }
+  .ipdFormActions { display: none !important; }
+  .printDocumentHeading { color: #111 !important; }
+  .printDocumentHeading strong { font-size: 16pt; }
+  .printDocumentHeading span { font-size: 11pt; }
+  .printPatientDetails, .printItemsTable, .printTotals, .printSubheading, .printSignature { color: #111 !important; }
+  .printItemsTable th { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .billingDialogBackdrop, .receptionHeader, .workflowTabs, .previewNote { display: none !important; }
+}
