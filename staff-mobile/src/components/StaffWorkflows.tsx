@@ -62,7 +62,7 @@ export default function StaffWorkflows({ tab, supabase, profile, theme, onNotice
     try {
       const cameraPermission = await ImagePicker.requestCameraPermissionsAsync();
       if (!cameraPermission.granted) throw new Error("Allow camera access to submit a selfie attendance request.");
-      const photo = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], cameraType: ImagePicker.CameraType.front, allowsEditing: false, quality: 0.5, maxWidth: 1280, maxHeight: 1280, exif: false });
+      const photo = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], cameraType: ImagePicker.CameraType.front, allowsEditing: false, quality: 0.5, exif: false });
       if (photo.canceled || !photo.assets?.[0]) return;
       const permission = await Location.requestForegroundPermissionsAsync();
       if (permission.status !== "granted") throw new Error("Allow location access to submit your attendance request.");
