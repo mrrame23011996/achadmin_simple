@@ -234,7 +234,8 @@ function IpdRegistrationForm({
   const selectedWardId = wards.find((ward) => ward.name === selectedWard)?.id ?? "";
   const availableBeds = beds.filter((bed) => bed.wardId === selectedWardId);
   return (
-    <form className={styles.registrationForm} onSubmit={onSubmit}>
+    <form className={`${styles.registrationForm} ${styles.ipdRegistrationPrint}`} onSubmit={onSubmit}>
+      <div className={styles.printDocumentHeading}><strong>ATHARVA CHEST HOSPITAL</strong><span>INPATIENT REGISTRATION FORM</span></div>
       <div className={styles.nameFormRow}>
         <label className={styles.field}>
           <span>Prefix</span>
@@ -382,9 +383,12 @@ function IpdRegistrationForm({
         </span>
       </label>}
 
-      <button className={styles.registerButton} type="submit">
-        {patient ? "Complete IPD admission" : "Register IPD patient"}
-      </button>
+      <div className={styles.ipdFormActions}>
+        <button className={styles.printButton} type="button" onClick={() => window.print()}>Print A4 form</button>
+        <button className={styles.registerButton} type="submit">
+          {patient ? "Complete IPD admission" : "Register IPD patient"}
+        </button>
+      </div>
     </form>
   );
 }
