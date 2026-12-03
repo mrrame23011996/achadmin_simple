@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, ActivityIndicator } from "react-native";
 import * as SecureStore from "expo-secure-store";
+import StaffWorkflows from "./src/components/StaffWorkflows";
 import { createClient, type SupabaseClient, type Session } from "@supabase/supabase-js";
 
 type Tab = "Home" | "Attendance" | "My Requests" | "Profile";
@@ -165,26 +166,7 @@ export default function App() {
         <Action title="Report a problem" subtitle="Tell the right team what needs fixing" icon="!" theme={theme} onPress={() => go("My Requests")} />
         <Action title="Request supplies" subtitle="Ask for items your department needs" icon="▤" theme={theme} onPress={() => go("My Requests")} />
       </>}
-      {tab === "Attendance" && <>
-        <Text style={[styles.heading, { color: theme.text }]}>Attendance</Text>
-        <Text style={[styles.small, { color: theme.muted, marginBottom: 18 }]}>A clear record of your shift, every day.</Text>
-        <View style={[styles.attendanceCard, { backgroundColor: theme.panel, borderColor: theme.line }]}>
-          <Text style={[styles.cardLabel, { color: theme.muted }]}>TODAY</Text><Text style={[styles.cardValue, { color: theme.text }]}>Attendance setup pending</Text>
-          <Text style={[styles.small, { color: theme.muted, marginTop: 8 }]}>Check-in will be enabled after the hospital's attendance method and shift rules are connected.</Text>
-          <TouchableOpacity onPress={() => info("Attendance is not enabled yet. The check-in method and server-side attendance rules must be configured first.")} style={[styles.primary, { backgroundColor: theme.teal }]}><Text style={styles.primaryText}>Check-in setup pending</Text></TouchableOpacity>
-        </View>
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>Attendance history</Text>
-        <View style={[styles.empty, { borderColor: theme.line }]}><Text style={[styles.small, { color: theme.muted }]}>Your attendance history will appear here after integration.</Text></View>
-      </>}
-      {tab === "My Requests" && <>
-        <Text style={[styles.heading, { color: theme.text }]}>My requests</Text><Text style={[styles.small, { color: theme.muted, marginBottom: 18 }]}>Ask for what you need and follow its progress.</Text>
-        <Action title="Leave request" subtitle="Choose dates and add a reason" icon="◷" theme={theme} onPress={() => info("Leave request form is part of the next workflow build.")} />
-        <Action title="Overtime request" subtitle="Record extra duty hours" icon="＋" theme={theme} onPress={() => info("Overtime request form is part of the next workflow build.")} />
-        <Action title="Report a hospital problem" subtitle="Equipment, safety, maintenance and more" icon="!" theme={theme} onPress={() => info("Problem reporting form is part of the next workflow build.")} />
-        <Action title="Supply request" subtitle="Request stock for your department" icon="▤" theme={theme} onPress={() => info("Supply request form is part of the next workflow build.")} />
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>Request history</Text>
-        <View style={[styles.empty, { borderColor: theme.line }]}><Text style={[styles.small, { color: theme.muted }]}>Your submitted requests and their status will appear here.</Text></View>
-      </>}
+      {(tab === "Attendance" || tab === "My Requests") && <StaffWorkflows tab={tab} supabase={supabase!} profile={profile!} theme={theme} onNotice={info} />}
       {tab === "Profile" && <>
         <Text style={[styles.heading, { color: theme.text }]}>Profile</Text><Text style={[styles.small, { color: theme.muted, marginBottom: 18 }]}>Your staff account and app settings.</Text>
         <View style={[styles.profileCard, { backgroundColor: theme.panel, borderColor: theme.line }]}><View style={[styles.avatar, { backgroundColor: theme.panel2 }]}><Text style={{ color: theme.teal, fontSize: 23 }}>{profile?.display_name?.slice(0, 1) ?? "A"}</Text></View><View><Text style={[styles.actionTitle, { color: theme.text }]}>{profile?.display_name ?? "Staff member"}</Text><Text style={[styles.small, { color: theme.muted }]}>{profile?.role ?? "Staff"}</Text></View></View>
