@@ -1,34 +1,37 @@
 # Atharva Staff Mobile App
 
-Android-first Expo / React Native app for hospital staff. The project is kept alongside the Owner Web App in this repository; both are intended to use the existing Supabase project and existing staff identities.
+Android-first Expo / React Native app for hospital staff. This project lives alongside the Owner Web App and uses its existing Supabase Auth identities and `staff_profiles`.
 
 ## Run on Android
 
-Requirements: Node.js 20.9+, npm, and Android Studio (or Expo Go on an Android phone for an early preview).
+Requirements: Node.js 20.9+, npm, and Expo Go or Android Studio.
 
 ```sh
 cd staff-mobile
 npm install
 cp .env.example .env
+# Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY
 npm start
 ```
 
-Scan the Expo QR code with Expo Go, or press `a` in the Expo terminal to launch an Android emulator.
+Scan the Expo QR code with Expo Go, or press `a` to launch an Android emulator.
 
-## Current foundation
+## Login and approval
 
-- Four simple destinations: Home, Attendance, My Requests, Profile.
-- Atharva's navy / teal palette and a normal/night appearance switch.
-- Entry points for attendance, leave, overtime, problem reporting and supply requests.
-- No production data writes are performed by this visual foundation.
+- Staff sign in with the same owner-created username and password as the web system.
+- Usernames are mapped to the existing `username@staff.achadmin.invalid` Supabase Auth email convention used by the Owner Web App.
+- The app reads the signed-in user's own `staff_profiles` row.
+- Inactive accounts are blocked.
+- Mobile access remains blocked until the owner grants one-time approval in Owner Web App → User Management.
+- Approval is stored on the existing staff profile and records approver + timestamp.
+- Sessions are stored using Expo SecureStore.
 
-## Integration requirements before enabling staff workflows
+## Important rollout sequence
 
-1. Reuse the existing Supabase project and existing staff / employee records; do not create duplicate staff accounts.
-2. Inspect the Owner Web App's username-to-auth identity mapping and existing roles before implementing mobile sign-in.
-3. Enforce the one-time mobile approval against the existing staff account, checked server-side on every session and protected by RLS / trusted database logic. Do not rely on a client-side flag.
-4. Reuse existing shifts, attendance, leave, escalation and supply-request tables / RPCs where their semantics fit. Add migrations only after schema and policy audit.
-5. Staff must only read their own profile, attendance and requests; owners / authorised managers retain their existing review permissions.
-6. Attendance method, location rules, biometric device authentication and approval chain must be confirmed before recording real attendance.
+1. Apply the migration in `supabase/migrations` to add the approval columns.
+2. Deploy the updated `manage-staff-access` Supabase Edge Function.
+3. Deploy the Owner Web App update containing the mobile approval controls.
+4. Configure the Expo public Supabase URL and anon key.
+5. Install and test the Android build using a test staff account.
 
-The Android app is the first delivery target. The React Native foundation is shared with iOS so iPhone support can follow without a second codebase.
+The current attendance and request screens are still non-writing placeholders. No attendance punches or requests are submitted until the required server-side staff-self policies and validation are implemented and tested.
