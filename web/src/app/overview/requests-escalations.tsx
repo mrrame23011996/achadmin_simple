@@ -3,16 +3,16 @@
 import { useState } from "react";
 import EmployeeManagement from "./employee-management";
 import FacilityManagement from "./facility-management";
-import EscalationInbox from "./escalation-inbox";
+import EscalationInbox from "./escalation-inbox";\nimport StaffDeviceApprovals from "./staff-device-approvals";
 import styles from "./requests-escalations.module.css";
 
-type RequestSection = "leave" | "overtime" | "supplies" | "issues";
+type RequestSection = "leave" | "overtime" | "supplies" | "issues" | "devices";
 
 const sections: { id: RequestSection; label: string }[] = [
   { id: "leave", label: "Leave Requests" },
   { id: "overtime", label: "Overtime Approval" },
   { id: "supplies", label: "Supply Requests" },
-  { id: "issues", label: "Reported Issues" },
+  { id: "issues", label: "Reported Issues" },\n  { id: "devices", label: "Device Approvals" },
 ];
 
 export default function RequestsEscalations() {
@@ -44,7 +44,7 @@ export default function RequestsEscalations() {
         {activeSection === "leave" && <EmployeeManagement embeddedSection="leave" />}
         {activeSection === "overtime" && <EmployeeManagement embeddedSection="overtime" />}
         {activeSection === "supplies" && <FacilityManagement embeddedRequests />}
-        {activeSection === "issues" && <EscalationInbox />}
+        {activeSection === "issues" && <EscalationInbox />}\n        {activeSection === "devices" && <StaffDeviceApprovals />}
       </section>
     </div>
   );
