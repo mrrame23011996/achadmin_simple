@@ -292,6 +292,15 @@ export default function OverviewDashboard() {
             <span>Hospital Master</span>
           </button>
           <button
+            className={`${styles.navItem} ${activeTab === "accounts" ? styles.activeNavItem : ""}`}
+            type="button"
+            aria-pressed={activeTab === "accounts"}
+            onClick={() => setActiveTab("accounts")}
+          >
+            <span className={styles.navIcon}><Icon name="accounts" /></span>
+            <span>Accounts</span>
+          </button>
+          <button
             className={`${styles.navItem} ${activeTab === "user-management" ? styles.activeNavItem : ""}`}
             type="button"
             aria-pressed={activeTab === "user-management"}
