@@ -14,6 +14,7 @@ const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 const supabase: SupabaseClient | null = supabaseUrl && supabaseAnonKey
   ? createClient(supabaseUrl, supabaseAnonKey, {
+      global: { headers: mobileRequestHeaders },
       auth: {
         storage: {
           getItem: (key) => SecureStore.getItemAsync(key),

@@ -68,7 +68,7 @@ drop policy if exists staff_mobile_geofence_read on public.staff_mobile_attendan
 create policy staff_mobile_geofence_read on public.staff_mobile_attendance_settings for select to authenticated using(exists(select 1 from public.staff_mobile_context()));
 drop policy if exists staff_selfie_upload_own on storage.objects;
 create policy staff_selfie_upload_own on storage.objects for insert to authenticated with check(
- bucket_id='staff-attendance-selfies' and (storage.foldername(name))[1]=auth.uid()::text and exists(select 1 from public.staff_mobile_context())
+ bucket_id='staff-attendance-selfies' and (storage.foldername(name))[1]=auth.uid()::text and exists(select 1 from public.staff_mobile_devices d where d.user_id=auth.uid() and d.status='Approved')
 );
 revoke all on function public.staff_mobile_register_device(text,text,text) from public,anon;
 revoke all on function public.owner_list_staff_mobile_devices() from public,anon;
