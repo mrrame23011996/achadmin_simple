@@ -177,7 +177,7 @@ function PatientRegistrationForm({
         </label>
         <label className={styles.field}>
           <span>Gender</span>
-          <select defaultValue={patient?.gender ?? ""} name="gender" required>
+          <select name="gender" required>
             <option disabled value="">
               Select gender
             </option>
@@ -265,7 +265,7 @@ function IpdRegistrationForm({
       <div className={styles.formRow}>
         <label className={styles.field}>
           <span>Gender</span>
-          <select defaultValue="" name="gender" required>
+          <select defaultValue={patient?.gender ?? ""} name="gender" required>
             <option disabled value="">
               Select gender
             </option>
