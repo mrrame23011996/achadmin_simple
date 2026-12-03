@@ -145,8 +145,9 @@ export default function UserManagement() {
       if (saveError) throw saveError;
       setGeofenceNotice(`Hospital attendance boundary saved (±${radius} metres). Staff must be inside this area to check in or out.`);
     } catch (err) {
-      const message = err instanceof GeolocationPositionError
-        ? err.code === err.PERMISSION_DENIED ? "Allow location access in your browser settings and try again." : "Could not get a reliable GPS fix. Try outdoors at the hospital."
+      const geoError = err && typeof err === "object" && "code" in err ? err as GeolocationPositionError : null;
+      const message = geoError
+        ? geoError.code === geoError.PERMISSION_DENIED ? "Allow location access in your browser settings and try again." : "Could not get a reliable GPS fix. Try outdoors at the hospital."
         : err instanceof Error ? err.message : "Could not save the hospital location.";
       setError(message);
     } finally { setGeofenceBusy(false); }
