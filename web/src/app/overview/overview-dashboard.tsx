@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createClient } from "@/lib/supabase/browser";
 import ReceptionDesk from "./reception";
-import EscalationInbox from "./escalation-inbox";
+import RequestsEscalations from "./requests-escalations";
 import EmployeeManagement from "./employee-management";
 import FacilityManagement from "./facility-management";
 import HospitalMaster from "./hospital-master";
@@ -27,7 +27,7 @@ type MainTab =
   | "overview"
   | "reception"
   | "facilities"
-  | "escalations"
+  | "requests"
   | "employees"
   | "master"
   | "user-management"
@@ -284,13 +284,13 @@ export default function OverviewDashboard() {
             <span>Reception</span>
           </button>
           <button
-            className={`${styles.navItem} ${activeTab === "escalations" ? styles.activeNavItem : ""}`}
+            className={`${styles.navItem} ${activeTab === "requests" ? styles.activeNavItem : ""}`}
             type="button"
-            aria-pressed={activeTab === "escalations"}
-            onClick={() => setActiveTab("escalations")}
+            aria-pressed={activeTab === "requests"}
+            onClick={() => setActiveTab("requests")}
           >
             <span className={styles.navIcon}><Icon name="escalations" /></span>
-            <span>Escalations</span>
+            <span>Requests &amp; Escalations</span>
           </button>
           <button
             className={`${styles.navItem} ${activeTab === "employees" ? styles.activeNavItem : ""}`}
@@ -448,8 +448,8 @@ export default function OverviewDashboard() {
         <div hidden={activeTab !== "facilities"}>
           <FacilityManagement />
         </div>
-        <div hidden={activeTab !== "escalations"}>
-          <EscalationInbox />
+        <div hidden={activeTab !== "requests"}>
+          <RequestsEscalations />
         </div>
         <div hidden={activeTab !== "employees"}>
           <EmployeeManagement />

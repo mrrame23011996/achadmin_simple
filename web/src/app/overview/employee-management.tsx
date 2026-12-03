@@ -90,8 +90,6 @@ const sections: { id: EmployeeSection; label: string }[] = [
   { id: "directory", label: "Employee Directory" },
   { id: "shifts", label: "Shifts" },
   { id: "attendance", label: "Attendance" },
-  { id: "leave", label: "Leave Requests" },
-  { id: "overtime", label: "Overtime Approvals" },
   { id: "payroll", label: "Monthly Payroll" },
   { id: "reports", label: "Reports" },
 ];
@@ -133,8 +131,8 @@ function getShiftName(shifts: Shift[], shiftId: string | null) {
   return shifts.find((shift) => shift.id === shiftId)?.name ?? "Unassigned";
 }
 
-export default function EmployeeManagement() {
-  const [activeSection, setActiveSection] = useState<EmployeeSection>("directory");
+export default function EmployeeManagement({ embeddedSection }: { embeddedSection?: "leave" | "overtime" } = {}) {
+  const [activeSection, setActiveSection] = useState<EmployeeSection>(embeddedSection ?? "directory");
   const [employees, setEmployees] = useState(initialEmployees);
   const [shifts, setShifts] = useState(initialShifts);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
@@ -408,7 +406,7 @@ export default function EmployeeManagement() {
 
   return (
     <div className={styles.employeesPage} aria-busy={isLoading}>
-      <header className={styles.pageHeader}>
+      {!embeddedSection && <header className={styles.pageHeader}>
         <div>
           <span className={styles.eyebrow}>PEOPLE OPERATIONS</span>
           <h1>Employees</h1>
@@ -427,10 +425,10 @@ export default function EmployeeManagement() {
             {showEmployeeForm ? "Close form" : "Add employee"}
           </button>
         )}
-      </header>
+      </header>}
 
       {isLoading && <p className={styles.actionMessage} role="status">Loading employee records from Supabase…</p>}
-      <div
+      {!embeddedSection && <div
         className={styles.sectionTabs}
         role="tablist"
         aria-label="Employee management sections"
@@ -454,7 +452,7 @@ export default function EmployeeManagement() {
             {section.label}
           </button>
         ))}
-      </div>
+      </div>}
 
       <section
         aria-labelledby={`employee-tab-${activeSection}`}

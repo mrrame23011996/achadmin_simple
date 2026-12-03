@@ -173,7 +173,7 @@ export default function EscalationInbox() {
       <header className={styles.pageHeader}>
         <div>
           <span className={styles.eyebrow}>STAFF-REPORTED ISSUES</span>
-          <h1>Escalation inbox</h1>
+          <h1>Reported issues</h1>
           <p>
             Triage hospital problems, assign follow-up, and track each resolution.
           </p>

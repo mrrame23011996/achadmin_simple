@@ -52,7 +52,6 @@ const initialSupplyRequests: SupplyRequest[] = [];
 const sections: { id: FacilitySection; label: string }[] = [
   { id: "equipment", label: "Equipment Register" },
   { id: "stock", label: "Biomedical Stock" },
-  { id: "requests", label: "Supply Requests" },
 ];
 
 const equipmentStatuses: EquipmentStatus[] = [
@@ -83,8 +82,8 @@ function getSupplyName(supplies: Supply[], supplyId: string) {
   return supplies.find((supply) => supply.id === supplyId)?.name ?? "Unknown supply";
 }
 
-export default function FacilityManagement() {
-  const [activeSection, setActiveSection] = useState<FacilitySection>("equipment");
+export default function FacilityManagement({ embeddedRequests = false }: { embeddedRequests?: boolean } = {}) {
+  const [activeSection, setActiveSection] = useState<FacilitySection>(embeddedRequests ? "requests" : "equipment");
   const [equipment, setEquipment] = useState(initialEquipment);
   const [supplies, setSupplies] = useState(initialSupplies);
   const [supplyRequests, setSupplyRequests] = useState(initialSupplyRequests);
@@ -173,15 +172,15 @@ export default function FacilityManagement() {
 
   return (
     <div className={styles.facilitiesPage} aria-busy={isLoading}>
-      <header className={styles.pageHeader}>
+      {!embeddedRequests && <header className={styles.pageHeader}>
         <div>
           <span className={styles.eyebrow}>FACILITIES & BIOMEDICAL</span>
           <h1>Facilities</h1>
           <p>Track equipment, manage medical supplies, and review stock requests.</p>
         </div>
-      </header>
+      </header>}
 
-      <aside className={styles.lowStockBanner} role="status" aria-live="polite">
+      {!embeddedRequests && <aside className={styles.lowStockBanner} role="status" aria-live="polite">
         <span className={styles.alertIcon} aria-hidden="true">!</span>
         <div>
           <strong>
@@ -200,10 +199,10 @@ export default function FacilityManagement() {
               : "No biomedical supplies are at or below their reorder level."}
           </p>
         </div>
-      </aside>
+      </aside>}
 
       {isLoading && <p className={styles.actionMessage} role="status">Loading facility records from Supabase…</p>}
-      <div
+      {!embeddedRequests && <div
         className={styles.sectionTabs}
         role="tablist"
         aria-label="Facilities sections"
@@ -233,7 +232,7 @@ export default function FacilityManagement() {
             )}
           </button>
         ))}
-      </div>
+      </div>}
 
       <section
         aria-labelledby={`facility-tab-${activeSection}`}
