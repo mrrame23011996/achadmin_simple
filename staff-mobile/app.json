@@ -19,6 +19,21 @@
     },
     "extra": {
       "eas": {}
-    }
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow Atharva Staff to verify that you are at the hospital when marking attendance."
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Allow Atharva Staff to verify your identity before marking attendance."
+        }
+      ]
+    ]
   }
 }
