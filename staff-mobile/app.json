@@ -30,6 +30,7 @@
       ],
       [
         "expo-local-authentication",
+      ["expo-image-picker", { "cameraPermission": "Allow Atharva Staff to take a live selfie when biometric attendance verification is unavailable." }],
         {
           "faceIDPermission": "Allow Atharva Staff to verify your identity before marking attendance."
         }
