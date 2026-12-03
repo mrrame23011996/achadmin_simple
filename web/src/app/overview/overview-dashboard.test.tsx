@@ -168,7 +168,10 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@/lib/supabase/browser", () => ({
-  createClient: () => ({ auth: { signOut } }),
+  createClient: () => ({
+    auth: { signOut },
+    functions: { invoke: vi.fn(async () => ({ data: { users: [] }, error: null })) },
+  }),
 }));
 
 
@@ -226,7 +229,8 @@ function fillPatientForm(name: string) {
   });
 }
 
-function fillIpdPatientForm(name: string) {
+async function fillIpdPatientForm(name: string) {
+  await screen.findByRole("option", { name: "Medical" });
   fireEvent.change(screen.getByLabelText("Prefix"), {
     target: { value: "Mr" },
   });
@@ -401,7 +405,7 @@ describe("hospital overview without seeded demo data", () => {
     render(<OverviewDashboard />);
     fireEvent.click(screen.getByRole("button", { name: "Reception" }));
     fireEvent.click(screen.getByRole("button", { name: "IPD Inpatient" }));
-    fillIpdPatientForm("Test IPD Patient");
+    await fillIpdPatientForm("Test IPD Patient");
     fireEvent.click(screen.getByRole("button", { name: "Register IPD patient" }));
     const currentAdmissions = screen.getByRole("region", { name: "Current admissions" });
     expect(await within(currentAdmissions).findByText(/IPD-2036/)).toBeDefined();
@@ -412,7 +416,7 @@ describe("hospital overview without seeded demo data", () => {
     render(<OverviewDashboard />);
     fireEvent.click(screen.getByRole("button", { name: "Reception" }));
     fireEvent.click(screen.getByRole("button", { name: "IPD Inpatient" }));
-    fillIpdPatientForm("Test Billing Patient");
+    await fillIpdPatientForm("Test Billing Patient");
     fireEvent.click(screen.getByRole("button", { name: "Register IPD patient" }));
 
     const admissionCard = await screen.findByRole("article", { name: "Admission for Mr Test Billing Patient" });
