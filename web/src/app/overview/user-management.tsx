@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/browser";
 import styles from "./user-management.module.css";
 
 type StaffRole = "admin" | "reception" | "billing" | "hr" | "facilities" | "clinical" | "staff";
+type EmployeeOption = { id: string; employee_number: string; full_name: string; department_name: string | null };
 type StaffUser = {
   user_id: string;
   display_name: string;
@@ -50,6 +51,8 @@ export default function UserManagement() {
   const [geofenceBusy, setGeofenceBusy] = useState(false);
   const [geofenceRadius, setGeofenceRadius] = useState("100");
   const [geofenceNotice, setGeofenceNotice] = useState("");
+  const [employeeOptions, setEmployeeOptions] = useState<EmployeeOption[]>([]);
+  const [employeeDrafts, setEmployeeDrafts] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     setIsLoading(true);
@@ -57,9 +60,13 @@ export default function UserManagement() {
     try {
       const result = await invokeManager({ action: "list" });
       const rows = result.users ?? [];
+      const { data: employees, error: employeeError } = await createClient().from("employees").select("id,employee_number,full_name,department_name").eq("employment_status", "active").order("full_name");
+      if (employeeError) throw employeeError;
+      setEmployeeOptions((employees ?? []) as EmployeeOption[]);
       setUsers(rows);
       setRoleDrafts(Object.fromEntries(rows.map((user) => [user.user_id, user.role as StaffRole])));
       setActiveDrafts(Object.fromEntries(rows.map((user) => [user.user_id, user.is_active])));
+      setEmployeeDrafts(Object.fromEntries(rows.map((user) => [user.user_id, user.employee_id ?? ""])));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to load staff accounts.");
     } finally {
@@ -153,6 +160,17 @@ export default function UserManagement() {
     } finally { setGeofenceBusy(false); }
   }
 
+  async function saveEmployeeLink(user: StaffUser) {
+    const employeeId = employeeDrafts[user.user_id] || null;
+    setIsSaving(true); setError(""); setNotice("");
+    try {
+      const result = await invokeManager({ action: "link_employee", userId: user.user_id, employeeId });
+      setNotice(result.message ?? "Employee link updated.");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to link this employee record.");
+    } finally { setIsSaving(false); }
+  }
   async function saveAccess(user: StaffUser) {
     const role = roleDrafts[user.user_id] ?? (user.role as StaffRole);
     const isActive = activeDrafts[user.user_id] ?? user.is_active;
@@ -221,7 +239,9 @@ export default function UserManagement() {
                   <div className={styles.controls}>
                     <label>Role<select disabled={isOwner} value={roleDrafts[user.user_id] ?? (user.role as StaffRole)} onChange={(event) => setRoleDrafts((current) => ({ ...current, [user.user_id]: event.target.value as StaffRole }))}>{roleOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
                     <label className={styles.toggle}><input type="checkbox" disabled={isOwner} checked={activeDrafts[user.user_id] ?? user.is_active} onChange={(event) => setActiveDrafts((current) => ({ ...current, [user.user_id]: event.target.checked }))} /> Access active</label>
+                    {!isOwner && <label>Employee record<select value={employeeDrafts[user.user_id] ?? ""} onChange={(event) => setEmployeeDrafts((current) => ({ ...current, [user.user_id]: event.target.value }))}><option value="">Not linked</option>{employeeOptions.map((employee) => <option key={employee.id} value={employee.id}>{employee.employee_number} · {employee.full_name}{employee.department_name ? " · " + employee.department_name : ""}</option>)}</select></label>}
                     <div className={styles.actions}>
+                      {!isOwner && <button className={styles.secondaryButton} disabled={isSaving || (employeeDrafts[user.user_id] ?? "") === (user.employee_id ?? "")} type="button" onClick={() => void saveEmployeeLink(user)}>Save employee link</button>}
                       {!isOwner && <button className={styles.secondaryButton} disabled={isSaving || ((roleDrafts[user.user_id] ?? user.role) === user.role && (activeDrafts[user.user_id] ?? user.is_active) === user.is_active)} type="button" onClick={() => void saveAccess(user)}>Save access</button>}
                       {!isOwner && <button className={user.mobile_access_approved ? styles.textButton : styles.secondaryButton} disabled={isSaving || !user.is_active} type="button" onClick={() => void setMobileApproval(user, !user.mobile_access_approved)}>{user.mobile_access_approved ? "Revoke mobile approval" : "Approve mobile app"}</button>}
                       {!isOwner && <button className={styles.textButton} disabled={isSaving} type="button" onClick={() => { setResetUserId(resetUserId === user.user_id ? null : user.user_id); setError(""); }}>Reset password</button>}
