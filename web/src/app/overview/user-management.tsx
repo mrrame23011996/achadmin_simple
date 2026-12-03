@@ -8,11 +8,12 @@ type StaffRole = "admin" | "reception" | "billing" | "hr" | "facilities" | "clin
 type StaffUser = {
   user_id: string;
   display_name: string;
+  username: string | null;
   role: string;
   employee_id: string | null;
   is_active: boolean;
   created_at: string;
-  email: string;
+  email: string | null;
   email_confirmed_at?: string | null;
   last_sign_in_at?: string | null;
 };
@@ -38,7 +39,8 @@ export default function UserManagement() {
   const [users, setUsers] = useState<StaffUser[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
-  const [showInvite, setShowInvite] = useState(false);
+  const [showCreate, setShowCreate] = useState(false);
+  const [resetUserId, setResetUserId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -69,27 +71,42 @@ export default function UserManagement() {
   const filteredUsers = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return users;
-    return users.filter((user) => `${user.display_name} ${user.email} ${user.role}`.toLowerCase().includes(q));
+    return users.filter((user) => `${user.display_name} ${user.username ?? ""} ${user.email ?? ""} ${user.role}`.toLowerCase().includes(q));
   }, [search, users]);
 
   const activeCount = users.filter((user) => user.is_active).length;
-  const pendingCount = users.filter((user) => !user.email_confirmed_at && user.role !== "owner").length;
+  const inactiveCount = users.length - activeCount;
 
-  async function inviteStaff(event: FormEvent<HTMLFormElement>) {
+  async function createStaff(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
     const displayName = String(data.get("displayName") ?? "").trim();
-    const email = String(data.get("email") ?? "").trim();
+    const username = String(data.get("username") ?? "").trim().toLowerCase();
+    const password = String(data.get("password") ?? "");
     const role = String(data.get("role") ?? "staff") as StaffRole;
     setIsSaving(true); setError(""); setNotice("");
     try {
-      const result = await invokeManager({ action: "invite", displayName, email, role });
-      setNotice(result.message ?? "Invitation sent.");
-      form.reset(); setShowInvite(false);
+      const result = await invokeManager({ action: "create", displayName, username, password, role });
+      setNotice(result.message ?? "Staff account created.");
+      form.reset(); setShowCreate(false);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to send invitation.");
+      setError(err instanceof Error ? err.message : "Unable to create staff account.");
+    } finally { setIsSaving(false); }
+  }
+
+  async function resetPassword(event: FormEvent<HTMLFormElement>, user: StaffUser) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const password = String(new FormData(form).get("password") ?? "");
+    setIsSaving(true); setError(""); setNotice("");
+    try {
+      const result = await invokeManager({ action: "reset_password", userId: user.user_id, password });
+      setNotice(result.message ?? "Staff password reset.");
+      form.reset(); setResetUserId(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to reset this password.");
     } finally { setIsSaving(false); }
   }
 
@@ -106,58 +123,46 @@ export default function UserManagement() {
     } finally { setIsSaving(false); }
   }
 
-  async function sendPasswordReset(user: StaffUser) {
-    if (!user.email) { setError("This account has no email address."); return; }
-    setIsSaving(true); setError(""); setNotice("");
-    try {
-      const redirectTo = new URL("/auth/callback?type=recovery&next=%2Fauth%2Fupdate-password", window.location.origin).toString();
-      const { error: resetError } = await createClient().auth.resetPasswordForEmail(user.email, { redirectTo });
-      if (resetError) throw resetError;
-      setNotice(`If ${user.email} is registered, password reset instructions have been sent.`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to send a password reset email.");
-    } finally { setIsSaving(false); }
-  }
-
   return (
     <div className={styles.page} aria-busy={isLoading}>
       <header className={styles.header}>
         <div>
           <span className={styles.eyebrow}>ACCESS & SECURITY</span>
           <h1>User Management</h1>
-          <p>Invite hospital staff, assign roles, and control account access.</p>
+          <p>Create staff usernames and passwords, assign roles, and manage access.</p>
         </div>
-        <button className={styles.primaryButton} type="button" onClick={() => { setShowInvite((v) => !v); setError(""); }}>
-          {showInvite ? "Close invitation" : "Invite staff"}
+        <button className={styles.primaryButton} type="button" onClick={() => { setShowCreate((v) => !v); setError(""); }}>
+          {showCreate ? "Close form" : "Create staff account"}
         </button>
       </header>
 
       <div className={styles.stats}>
         <article><strong>{users.length}</strong><span>Total accounts</span></article>
         <article><strong>{activeCount}</strong><span>Active access</span></article>
-        <article><strong>{pendingCount}</strong><span>Awaiting first login</span></article>
+        <article><strong>{inactiveCount}</strong><span>Access suspended</span></article>
       </div>
 
       {notice && <p className={styles.notice} role="status">{notice}</p>}
       {error && <p className={styles.error} role="alert">{error}</p>}
 
-      {showInvite && (
-        <form className={styles.formCard} onSubmit={inviteStaff}>
-          <h2>Invite a staff member</h2>
+      {showCreate && (
+        <form className={styles.formCard} onSubmit={createStaff}>
+          <h2>Create a staff login</h2>
           <div className={styles.formGrid}>
-            <label>Staff name<input name="displayName" required maxLength={100} placeholder="Full name" /></label>
-            <label>Email address<input name="email" type="email" required placeholder="name@hospital.com" /></label>
+            <label>Staff name<input name="displayName" required maxLength={100} placeholder="Full name" autoComplete="name" /></label>
+            <label>Username<input name="username" required minLength={3} maxLength={30} pattern="[a-zA-Z0-9][a-zA-Z0-9._-]{2,29}" placeholder="e.g. reception01" autoComplete="off" /></label>
+            <label>Initial password<input name="password" type="password" required minLength={12} maxLength={72} autoComplete="new-password" placeholder="At least 12 characters" /></label>
             <label>Role<select name="role" defaultValue="staff">{roleOptions.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}</select></label>
           </div>
-          <p className={styles.helper}>Supabase Auth sends the secure invitation email. Staff set their own password through the invitation link.</p>
-          <div className={styles.actions}><button className={styles.primaryButton} disabled={isSaving} type="submit">{isSaving ? "Sending…" : "Send invitation"}</button><button className={styles.secondaryButton} type="button" onClick={() => setShowInvite(false)}>Cancel</button></div>
+          <p className={styles.helper}>The staff member signs in with this username and password. No invitation email is sent. Share the temporary password securely; it is not saved in the hospital records.</p>
+          <div className={styles.actions}><button className={styles.primaryButton} disabled={isSaving} type="submit">{isSaving ? "Creating…" : "Create account"}</button><button className={styles.secondaryButton} type="button" onClick={() => setShowCreate(false)}>Cancel</button></div>
         </form>
       )}
 
       <section className={styles.panel}>
         <div className={styles.panelHeading}>
-          <div><h2>Staff accounts</h2><p>Change roles or suspend access at any time.</p></div>
-          <input className={styles.search} value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search staff or email" aria-label="Search staff accounts" />
+          <div><h2>Staff accounts</h2><p>Change roles, suspend access, or set a new password.</p></div>
+          <input className={styles.search} value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name, username or role" aria-label="Search staff accounts" />
         </div>
         {isLoading ? <p className={styles.empty}>Loading accounts…</p> : filteredUsers.length ? (
           <div className={styles.userList}>
@@ -168,16 +173,22 @@ export default function UserManagement() {
                 <article className={styles.userCard} key={user.user_id}>
                   <div className={styles.identity}>
                     <span className={styles.avatar}>{user.display_name?.slice(0, 1)?.toUpperCase() || "S"}</span>
-                    <div><strong>{user.display_name || "Staff account"}</strong><span>{user.email || "Email unavailable"}</span><small>{user.email_confirmed_at ? "Invitation accepted" : "Awaiting first login"}{user.last_sign_in_at ? ` · Last login ${new Date(user.last_sign_in_at).toLocaleDateString("en-IN")}` : ""}</small></div>
+                    <div><strong>{user.display_name || "Staff account"}</strong><span>{user.username ? `@${user.username}` : (user.email || "Existing account")}</span><small>{user.is_active ? "Access active" : "Access suspended"}{user.last_sign_in_at ? ` · Last login ${new Date(user.last_sign_in_at).toLocaleDateString("en-IN")}` : ""}</small></div>
                   </div>
                   <div className={styles.controls}>
                     <label>Role<select disabled={isOwner} value={roleDrafts[user.user_id] ?? (user.role as StaffRole)} onChange={(event) => setRoleDrafts((current) => ({ ...current, [user.user_id]: event.target.value as StaffRole }))}>{roleOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
                     <label className={styles.toggle}><input type="checkbox" disabled={isOwner} checked={activeDrafts[user.user_id] ?? user.is_active} onChange={(event) => setActiveDrafts((current) => ({ ...current, [user.user_id]: event.target.checked }))} /> Access active</label>
                     <div className={styles.actions}>
                       {!isOwner && <button className={styles.secondaryButton} disabled={isSaving || ((roleDrafts[user.user_id] ?? user.role) === user.role && (activeDrafts[user.user_id] ?? user.is_active) === user.is_active)} type="button" onClick={() => void saveAccess(user)}>Save access</button>}
-                      {!isOwner && <button className={styles.textButton} disabled={isSaving || !user.email} type="button" onClick={() => void sendPasswordReset(user)}>Send password reset</button>}
+                      {!isOwner && user.username && <button className={styles.textButton} disabled={isSaving} type="button" onClick={() => { setResetUserId(resetUserId === user.user_id ? null : user.user_id); setError(""); }}>Reset password</button>}
                     </div>
                   </div>
+                  {resetUserId === user.user_id && (
+                    <form className={styles.resetForm} onSubmit={(event) => void resetPassword(event, user)}>
+                      <label>New password<input name="password" type="password" required minLength={12} maxLength={72} autoComplete="new-password" placeholder="At least 12 characters" /></label>
+                      <div className={styles.actions}><button className={styles.primaryButton} disabled={isSaving} type="submit">{isSaving ? "Saving…" : "Set new password"}</button><button className={styles.secondaryButton} type="button" onClick={() => setResetUserId(null)}>Cancel</button></div>
+                    </form>
+                  )}
                   {role && <p className={styles.roleSummary}><strong>{role.label} access:</strong> {role.modules.join(" · ")}</p>}
                 </article>
               );
