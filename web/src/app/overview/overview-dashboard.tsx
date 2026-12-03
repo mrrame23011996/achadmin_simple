@@ -10,6 +10,7 @@ import EmployeeManagement from "./employee-management";
 import FacilityManagement from "./facility-management";
 import HospitalMaster from "./hospital-master";
 import UserManagement from "./user-management";
+import Accounts from "./accounts";
 import styles from "./overview.module.css";
 
 type Theme = "night" | "normal";
@@ -20,7 +21,8 @@ type IconName =
   | "employees"
   | "facilities"
   | "master"
-  | "users";
+  | "users"
+  | "accounts";
 type MainTab =
   | "overview"
   | "reception"
@@ -28,7 +30,8 @@ type MainTab =
   | "escalations"
   | "employees"
   | "master"
-  | "user-management";
+  | "user-management"
+  | "accounts";
 
 type Metric = {
   label: string;
@@ -109,6 +112,13 @@ function Icon({ name }: { name: IconName }) {
           <path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5v-9Z" />
           <path d="M4.5 7.8 12 12l7.5-4.2M12 12v8.5" />
           <path d="M9 8.5h6M9 15.5h6" />
+        </>
+      )}
+      {name === "accounts" && (
+        <>
+          <path d="M3 7h18v13H3z" />
+          <path d="M3 10h18M7 15h4m5 0h1" />
+          <path d="M6 7V4h12v3" />
         </>
       )}
       {name === "users" && (
@@ -410,7 +420,7 @@ export default function OverviewDashboard() {
         <div hidden={activeTab !== "master"}>
           <HospitalMaster />
         </div>
-        <div hidden={activeTab !== "user-management"}>
+        <div hidden={activeTab !== "accounts"}>\n          <Accounts />\n        </div>\n        <div hidden={activeTab !== "user-management"}>
           <UserManagement />
         </div>
       </main>
