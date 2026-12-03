@@ -4,10 +4,12 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import {
   createAdmissionBill,
   loadAdmissionBilling,
+  loadIpdChargeOptions,
   recordAdmissionPayment,
   updateAdmissionPatient,
   type BillingBill,
   type BillingPayment,
+  type IpdChargeOptions,
 } from "@/lib/hospital/billing";
 import styles from "./reception.module.css";
 
@@ -52,6 +54,8 @@ export default function AdmissionsBillingTable({ admissions, onRefresh, onDischa
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [dialog, setDialog] = useState<ActiveDialog>(null);
+  const [chargeOptions, setChargeOptions] = useState<IpdChargeOptions | null>(null);
+  const [chargeOptionsLoading, setChargeOptionsLoading] = useState(false);
 
   const admissionIds = useMemo(() => admissions.map((item) => item.admissionId), [admissions]);
 
@@ -108,6 +112,22 @@ export default function AdmissionsBillingTable({ admissions, onRefresh, onDischa
     return () => { active = false; };
   }, [admissionIds]);
 
+  useEffect(() => {
+    if (dialog?.type !== "bill") {
+      setChargeOptions(null);
+      return;
+    }
+    let active = true;
+    setChargeOptionsLoading(true);
+    loadIpdChargeOptions(dialog.admission.admissionId)
+      .then((options) => { if (active) setChargeOptions(options); })
+      .catch((error: unknown) => {
+        if (active) setMessage(error instanceof Error ? error.message : "Unable to load master tariffs.");
+      })
+      .finally(() => { if (active) setChargeOptionsLoading(false); });
+    return () => { active = false; };
+  }, [dialog]);
+
   const billCountByAdmission = useMemo(() => {
     const map = new Map<string, BillingBill[]>();
     for (const bill of bills) {
@@ -122,13 +142,41 @@ export default function AdmissionsBillingTable({ admissions, onRefresh, onDischa
     event.preventDefault();
     if (dialog?.type !== "bill") return;
     const form = new FormData(event.currentTarget);
-    const quantity = Number(form.get("quantity"));
-    const unitPrice = Number(form.get("unitPrice"));
     const discount = Number(form.get("discount") || 0);
     const tax = Number(form.get("tax") || 0);
-    const serviceName = String(form.get("serviceName") || "").trim();
-    if (!serviceName || !Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(unitPrice) || unitPrice < 0 || discount < 0 || tax < 0) {
-      setMessage("Enter a service, valid quantity and non-negative amounts.");
+    const items: Array<{ serviceName: string; description?: string; quantity: number; unitPrice: number }> = [];
+    if (form.get("includeBed") === "on" && chargeOptions?.bed && chargeOptions.bed.dailyTariff > 0) {
+      items.push({
+        serviceName: "Bed / room rent",
+        description: `Bed ${chargeOptions.bed.bedNumber}${chargeOptions.bed.bedType ? ` · ${chargeOptions.bed.bedType}` : ""} · ${chargeOptions.billableDays} day(s) × ${money(chargeOptions.bed.dailyTariff)}`,
+        quantity: chargeOptions.billableDays,
+        unitPrice: chargeOptions.bed.dailyTariff,
+      });
+    }
+    const doctorId = String(form.get("doctorId") || "");
+    if (form.get("includeDoctor") === "on" && doctorId) {
+      const doctor = chargeOptions?.doctors.find((item) => item.id === doctorId);
+      if (doctor && doctor.consultationFee > 0) {
+        items.push({ serviceName: "Doctor consultation", description: doctor.name, quantity: 1, unitPrice: doctor.consultationFee });
+      }
+    }
+    const serviceId = String(form.get("serviceId") || "");
+    if (serviceId) {
+      const service = chargeOptions?.services.find((item) => item.id === serviceId);
+      const quantity = Number(form.get("serviceQuantity") || 1);
+      if (service && Number.isFinite(quantity) && quantity > 0) {
+        items.push({ serviceName: service.name, description: service.tariffName, quantity, unitPrice: service.amount });
+      }
+    } else {
+      const serviceName = String(form.get("serviceName") || "").trim();
+      const quantity = Number(form.get("quantity") || 1);
+      const unitPrice = Number(form.get("unitPrice"));
+      if (serviceName && Number.isFinite(quantity) && quantity > 0 && Number.isFinite(unitPrice) && unitPrice >= 0) {
+        items.push({ serviceName, description: String(form.get("description") || ""), quantity, unitPrice });
+      }
+    }
+    if (!items.length || !Number.isFinite(discount) || discount < 0 || !Number.isFinite(tax) || tax < 0) {
+      setMessage("Select at least one configured charge or enter a valid manual charge, discount and tax.");
       return;
     }
     setSaving(true);
@@ -137,10 +185,7 @@ export default function AdmissionsBillingTable({ admissions, onRefresh, onDischa
       const result = await createAdmissionBill({
         patientId: dialog.admission.patientId,
         admissionId: dialog.admission.admissionId,
-        serviceName,
-        description: String(form.get("description") || ""),
-        quantity,
-        unitPrice,
+        items,
         discount,
         tax,
         notes: String(form.get("notes") || ""),
@@ -300,18 +345,46 @@ export default function AdmissionsBillingTable({ admissions, onRefresh, onDischa
             <p className={styles.registrationRule}>{dialog.admission.name} · {dialog.admission.id}</p>
             {dialog.type === "bill" && (
               <form className={styles.registrationForm} onSubmit={submitBill}>
-                <label className={styles.field}>Service / charge<input name="serviceName" required placeholder="Room rent, consultation, procedure…" /></label>
-                <label className={styles.field}>Description (optional)<input name="description" /></label>
-                <div className={styles.formRow}>
-                  <label className={styles.field}>Quantity<input name="quantity" type="number" min="0.01" step="0.01" defaultValue="1" required /></label>
-                  <label className={styles.field}>Rate (₹)<input name="unitPrice" type="number" min="0" step="0.01" required /></label>
-                </div>
+                {chargeOptionsLoading && <p className={styles.registrationRule}>Loading bed, doctor and service tariffs…</p>}
+                {chargeOptions?.bed && (
+                  <label className={styles.field}>
+                    <span><input name="includeBed" type="checkbox" defaultChecked={chargeOptions.bed.dailyTariff > 0} /> Include bed rent · {chargeOptions.bed.bedNumber}</span>
+                    <strong>{money(chargeOptions.bed.dailyTariff)} / day × {chargeOptions.billableDays} day(s) = {money(chargeOptions.bed.dailyTariff * chargeOptions.billableDays)}</strong>
+                  </label>
+                )}
+                {chargeOptions && chargeOptions.doctors.length > 0 && (
+                  <>
+                    <label className={styles.field}><span><input name="includeDoctor" type="checkbox" /> Include doctor consultation fee</span></label>
+                    <label className={styles.field}>Doctor<select name="doctorId" defaultValue={chargeOptions.doctors.find((doctor) => doctor.name.toLowerCase() === (chargeOptions.referringDoctor || "").toLowerCase())?.id || ""}>
+                      <option value="">Select doctor</option>
+                      {chargeOptions.doctors.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.name} · {money(doctor.consultationFee)}</option>)}
+                    </select></label>
+                  </>
+                )}
+                {chargeOptions && chargeOptions.services.length > 0 ? (
+                  <div className={styles.formRow}>
+                    <label className={styles.field}>Configured service / tariff<select name="serviceId" defaultValue="">
+                      <option value="">No service selected</option>
+                      {chargeOptions.services.map((service) => <option key={service.id} value={service.id}>{service.name} · {service.tariffName} · {money(service.amount)}</option>)}
+                    </select></label>
+                    <label className={styles.field}>Qty<input name="serviceQuantity" type="number" min="0.01" step="0.01" defaultValue="1" /></label>
+                  </div>
+                ) : (
+                  <>
+                    <label className={styles.field}>Service / charge<input name="serviceName" placeholder="Enter a charge not configured in master" /></label>
+                    <label className={styles.field}>Description (optional)<input name="description" /></label>
+                    <div className={styles.formRow}>
+                      <label className={styles.field}>Quantity<input name="quantity" type="number" min="0.01" step="0.01" defaultValue="1" /></label>
+                      <label className={styles.field}>Rate (₹)<input name="unitPrice" type="number" min="0" step="0.01" /></label>
+                    </div>
+                  </>
+                )}
                 <div className={styles.formRow}>
                   <label className={styles.field}>Discount (₹)<input name="discount" type="number" min="0" step="0.01" defaultValue="0" /></label>
                   <label className={styles.field}>Tax (₹)<input name="tax" type="number" min="0" step="0.01" defaultValue="0" /></label>
                 </div>
                 <label className={styles.field}>Notes<textarea name="notes" rows={2} /></label>
-                <button className={styles.registerButton} type="submit" disabled={saving}>{saving ? "Saving…" : "Create bill"}</button>
+                <button className={styles.registerButton} type="submit" disabled={saving || chargeOptionsLoading}>{saving ? "Saving…" : "Create bill"}</button>
               </form>
             )}
             {(dialog.type === "advance" || dialog.type === "payment") && (
