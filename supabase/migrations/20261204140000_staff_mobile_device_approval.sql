@@ -68,10 +68,12 @@ drop policy if exists staff_mobile_geofence_read on public.staff_mobile_attendan
 create policy staff_mobile_geofence_read on public.staff_mobile_attendance_settings for select to authenticated using(exists(select 1 from public.staff_mobile_context()));
 create or replace function private.staff_mobile_has_approved_device()
 returns boolean language sql stable security definer set search_path=''
-as $
+as $$
  select exists(select 1 from public.staff_mobile_devices
-   where user_id=(select auth.uid()) and status='Approved');
-$;
+   where user_id=(select auth.uid())
+     and device_id=coalesce(current_setting('request.headers',true)::json->>'x-ach-device-id','')
+     and status='Approved');
+$$;
 revoke all on function private.staff_mobile_has_approved_device() from public,anon;
 grant execute on function private.staff_mobile_has_approved_device() to authenticated;
 
