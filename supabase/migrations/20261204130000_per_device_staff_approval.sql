@@ -23,6 +23,22 @@ create index if not exists staff_mobile_devices_user_status_idx
 alter table public.staff_mobile_devices enable row level security;
 revoke all on public.staff_mobile_devices from anon, authenticated;
 
+
+-- Keep the direct selfie-upload path behind the same approved-device gate.
+drop policy if exists staff_selfie_upload_own on storage.objects;
+create policy staff_selfie_upload_own on storage.objects
+for insert to authenticated with check (
+  bucket_id = 'staff-attendance-selfies'
+  and (storage.foldername(name))[1] = auth.uid()::text
+  and exists (
+    select 1
+    from public.staff_mobile_devices d
+    where d.user_id = auth.uid()
+      and d.session_id = nullif(auth.jwt()->>'session_id','')::uuid
+      and d.status = 'approved'
+  )
+);
+
 comment on table public.staff_mobile_devices is
   'One-time owner approval for each registered Staff App phone. Device key is stored in OS secure storage.';
 
