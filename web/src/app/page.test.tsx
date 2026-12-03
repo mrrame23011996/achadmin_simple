@@ -1,29 +1,17 @@
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import Home from "./page";
 
-const { replace, refresh, signInWithPassword, resetPasswordForEmail } =
-  vi.hoisted(() => ({
-    replace: vi.fn(),
-    refresh: vi.fn(),
-    signInWithPassword: vi.fn(),
-    resetPasswordForEmail: vi.fn(),
-  }));
-
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace, refresh }),
+const { replace, refresh, signInWithPassword, resetPasswordForEmail } = vi.hoisted(() => ({
+  replace: vi.fn(),
+  refresh: vi.fn(),
+  signInWithPassword: vi.fn(),
+  resetPasswordForEmail: vi.fn(),
 }));
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, refresh }) }));
 vi.mock("@/lib/supabase/browser", () => ({
-  createClient: () => ({
-    auth: { signInWithPassword, resetPasswordForEmail },
-  }),
+  createClient: () => ({ auth: { signInWithPassword, resetPasswordForEmail } }),
 }));
 
 afterEach(() => {
@@ -34,123 +22,76 @@ afterEach(() => {
   resetPasswordForEmail.mockReset();
 });
 
-describe("owner access page", () => {
+describe("hospital account access page", () => {
   it("switches between night and normal color modes", () => {
     render(<Home />);
-
     const app = screen.getByRole("main");
     expect(app.getAttribute("data-theme")).toBe("night");
-
     fireEvent.click(screen.getByRole("button", { name: "Normal mode" }));
     expect(app.getAttribute("data-theme")).toBe("normal");
-
     fireEvent.click(screen.getByRole("button", { name: "Night mode" }));
     expect(app.getAttribute("data-theme")).toBe("night");
   });
 
-  it("shows owner sign-in and explains invite-only account setup", () => {
+  it("offers username or email login without a public invitation or registration flow", () => {
     render(<Home />);
-
-    expect(
-      screen.getByRole("heading", { level: 2, name: "Welcome back." }),
-    ).toBeDefined();
-    expect(screen.getByLabelText("Email address")).toBeDefined();
+    expect(screen.getByRole("heading", { level: 2, name: "Welcome back." })).toBeDefined();
+    expect(screen.getByLabelText("Username or email")).toBeDefined();
     expect(screen.getByLabelText("Password")).toBeDefined();
-
-    fireEvent.click(screen.getByRole("button", { name: "Account invite" }));
-
-    expect(
-      screen.getByRole("heading", {
-        level: 2,
-        name: "Account access is by invitation.",
-      }),
-    ).toBeDefined();
-    expect(screen.getByText("Invite-only accounts")).toBeDefined();
-    expect(screen.queryByLabelText("Hospital name")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Account invite" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Create owner account" })).toBeNull();
   });
 
-  it("lets owners reveal and hide their password", () => {
+  it("lets staff reveal and hide their password", () => {
     render(<Home />);
-
     const password = screen.getByLabelText("Password") as HTMLInputElement;
     expect(password.type).toBe("password");
-
     fireEvent.click(screen.getByRole("button", { name: "Show password" }));
     expect(password.type).toBe("text");
-
     fireEvent.click(screen.getByRole("button", { name: "Hide password" }));
     expect(password.type).toBe("password");
   });
 
-  it("keeps public registration disabled for owner accounts", () => {
+  it("converts a username to the internal Supabase identity for sign-in", async () => {
+    signInWithPassword.mockResolvedValue({ error: { message: "Invalid login credentials" } });
     render(<Home />);
-    fireEvent.click(screen.getByRole("button", { name: "Account invite" }));
-
-    expect(screen.getByText("Invite-only accounts")).toBeDefined();
-    expect(screen.queryByRole("button", { name: "Create owner account" })).toBeNull();
-    expect(signInWithPassword).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Username or email"), { target: { value: "Reception01" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "example-password" } });
+    fireEvent.submit(screen.getByRole("button", { name: "Sign in to your workspace" }).closest("form")!);
+    await waitFor(() => expect(signInWithPassword).toHaveBeenCalledWith({
+      email: "reception01@staff.achadmin.invalid",
+      password: "example-password",
+    }));
+    expect((await screen.findByRole("status")).textContent).toContain("Invalid login credentials");
   });
 
-  it("surfaces authentication errors from Supabase", async () => {
-    signInWithPassword.mockResolvedValue({
-      error: { message: "Invalid login credentials" },
-    });
-    render(<Home />);
-
-    fireEvent.change(screen.getByLabelText("Email address"), {
-      target: { value: "owner@hospital.test" },
-    });
-    fireEvent.change(screen.getByLabelText("Password"), {
-      target: { value: "example-password" },
-    });
-    fireEvent.submit(
-      screen.getByRole("button", { name: "Sign in to your workspace" }).closest("form")!,
-    );
-
-    expect((await screen.findByRole("status")).textContent).toContain(
-      "Invalid login credentials",
-    );
-  });
-
-  it("signs in through Supabase and opens the overview", async () => {
+  it("preserves owner email sign-in and opens the overview", async () => {
     signInWithPassword.mockResolvedValue({ error: null });
     render(<Home />);
-
-    fireEvent.change(screen.getByLabelText("Email address"), {
-      target: { value: "owner@hospital.test" },
-    });
-    fireEvent.change(screen.getByLabelText("Password"), {
-      target: { value: "correct-password" },
-    });
-    fireEvent.submit(
-      screen.getByRole("button", { name: "Sign in to your workspace" }).closest("form")!,
-    );
-
+    fireEvent.change(screen.getByLabelText("Username or email"), { target: { value: "owner@hospital.test" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct-password" } });
+    fireEvent.submit(screen.getByRole("button", { name: "Sign in to your workspace" }).closest("form")!);
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/overview"));
     expect(refresh).toHaveBeenCalled();
-    expect(signInWithPassword).toHaveBeenCalledWith({
-      email: "owner@hospital.test",
-      password: "correct-password",
-    });
+    expect(signInWithPassword).toHaveBeenCalledWith({ email: "owner@hospital.test", password: "correct-password" });
   });
 
-  it("sends a password-reset email with the secure callback URL", async () => {
+  it("directs staff password-reset requests to the hospital owner", async () => {
+    render(<Home />);
+    fireEvent.change(screen.getByLabelText("Username or email"), { target: { value: "reception01" } });
+    fireEvent.click(screen.getByRole("button", { name: /Forgot password/ }));
+    expect((await screen.findByRole("status")).textContent).toContain("reset by the hospital owner");
+    expect(resetPasswordForEmail).not.toHaveBeenCalled();
+  });
+
+  it("keeps owner email recovery available with the secure callback URL", async () => {
     resetPasswordForEmail.mockResolvedValue({ error: null });
     render(<Home />);
-    fireEvent.change(screen.getByLabelText("Email address"), {
-      target: { value: "owner@hospital.test" },
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: "Forgot password?" }));
-
-    expect((await screen.findByRole("status")).textContent).toContain(
-      "password reset instructions have been sent",
-    );
-    expect(resetPasswordForEmail).toHaveBeenCalledWith(
-      "owner@hospital.test",
-      expect.objectContaining({
-        redirectTo: expect.stringContaining("/auth/callback?type=recovery"),
-      }),
-    );
+    fireEvent.change(screen.getByLabelText("Username or email"), { target: { value: "owner@hospital.test" } });
+    fireEvent.click(screen.getByRole("button", { name: /Forgot password/ }));
+    expect((await screen.findByRole("status")).textContent).toContain("password reset instructions have been sent");
+    expect(resetPasswordForEmail).toHaveBeenCalledWith("owner@hospital.test", expect.objectContaining({
+      redirectTo: expect.stringContaining("/auth/callback?type=recovery"),
+    }));
   });
 });
