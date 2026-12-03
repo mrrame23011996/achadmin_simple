@@ -1,6 +1,8 @@
 name: Staff mobile checks and Android APK
 on:
   workflow_dispatch:
+  push:
+    branches: ["feature/staff-android-app-foundation"]
   pull_request:
     paths:
       - "staff-mobile/**"
@@ -38,7 +40,7 @@ jobs:
         run: cp .env.example .env
       - name: Generate native Android project
         working-directory: staff-mobile
-        run: npx expo prebuild --platform android --no-install --non-interactive
+        run: npx expo prebuild --platform android --no-install
       - name: Build installable debug APK
         working-directory: staff-mobile/android
         run: ./gradlew assembleDebug --no-daemon
