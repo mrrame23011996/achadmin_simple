@@ -135,6 +135,22 @@ export async function createPayrollDraft(month:string, employees:Array<{id:strin
   return run.id as string;
 }
 
+
+
+export type OvertimeRequestRow = { id:string; employee_id:string; overtime_date:string; start_time:string; end_time:string; reason:string; status:"Pending"|"Approved"|"Declined"; created_at:string; employees?:{full_name:string;department_name:string|null}|null };
+export type OvertimeRequest = { id:string; employeeId:string; employeeName:string; department:string; date:string; startTime:string; endTime:string; reason:string; status:"Pending"|"Approved"|"Declined"; createdAt:string };
+
+export async function loadOvertimeRequests():Promise<OvertimeRequest[]> {
+  const {data,error}=await db().from("staff_overtime_requests").select("id,employee_id,overtime_date,start_time,end_time,reason,status,created_at,employees(full_name,department_name)").order("created_at",{ascending:false});
+  throwIfError(error);
+  return ((data ?? []) as unknown as OvertimeRequestRow[]).map((r)=>({id:r.id,employeeId:r.employee_id,employeeName:r.employees?.full_name ?? "Unknown employee",department:r.employees?.department_name ?? "General",date:r.overtime_date,startTime:r.start_time.slice(0,5),endTime:r.end_time.slice(0,5),reason:r.reason,status:r.status,createdAt:r.created_at}));
+}
+
+export async function saveOvertimeDecision(id:string,status:"Approved"|"Declined") {
+  const {error}=await db().rpc("owner_review_staff_overtime",{p_request_id:id,p_status:status});
+  throwIfError(error);
+}
+
 export async function loadFacilityWorkspace() {
   const client = db();
   const [equipment,supplies,requests] = await Promise.all([
