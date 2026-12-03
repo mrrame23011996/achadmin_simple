@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { AppState, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, ActivityIndicator } from "react-native";
+import { AppState, Platform, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, ActivityIndicator } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import StaffWorkflows from "./src/components/StaffWorkflows";
 import { createClient, type SupabaseClient, type Session } from "@supabase/supabase-js";
@@ -9,10 +9,17 @@ type Theme = { bg: string; panel: string; panel2: string; text: string; muted: s
 type StaffProfile = { user_id: string; display_name: string; employee_id: string | null; is_active: boolean; staff_app_role: string; };
 const dark: Theme = { bg: "#0b1724", panel: "#152636", panel2: "#1b3454", text: "#e4edf5", muted: "#9aafc1", teal: "#51c9b9", line: "#29445a" };
 const light: Theme = { bg: "#f3f7f8", panel: "#ffffff", panel2: "#e7f2f1", text: "#152636", muted: "#607789", teal: "#168f83", line: "#d7e3e7" };
+const mobileRequestHeaders: Record<string, string> = {};
+const deviceAwareFetch: typeof fetch = (input, init) => {
+  const headers = new Headers(init?.headers);
+  Object.entries(mobileRequestHeaders).forEach(([key, value]) => headers.set(key, value));
+  return fetch(input, { ...init, headers });
+};
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 const supabase: SupabaseClient | null = supabaseUrl && supabaseAnonKey
   ? createClient(supabaseUrl, supabaseAnonKey, {
+      global: { fetch: deviceAwareFetch },
       auth: {
         storage: {
           getItem: (key) => SecureStore.getItemAsync(key),
@@ -53,6 +60,14 @@ export default function App() {
     return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   }, []);
 
+  async function getInstallationId() {
+    const saved = await SecureStore.getItemAsync("ach_staff_installation_id");
+    if (saved) return saved;
+    const created = Array.from({ length: 48 }, () => "0123456789abcdef"[Math.floor(Math.random() * 16)]).join("");
+    await SecureStore.setItemAsync("ach_staff_installation_id", created);
+    return created;
+  }
+
   async function checkStaffAccess(currentSession: Session) {
     if (!supabase) return;
     setChecking(true);
@@ -69,7 +84,32 @@ export default function App() {
       setProfile(data); setAccessState("error");
       setAuthMessage("Your account is missing a Staff App role or Employee Directory link. Please contact the owner.");
     } else {
-      setProfile(data); setAccessState("approved"); setAuthMessage("");
+      setProfile(data);
+      try {
+        const installationId = await getInstallationId();
+        mobileRequestHeaders["x-ach-device-id"] = installationId;
+
+        const platform = Platform.OS === "ios" || Platform.OS === "android" ? Platform.OS : "other";
+        const { data: device, error: deviceError } = await supabase.rpc("staff_mobile_register_device", {
+          p_device_id: installationId,
+          p_device_name: Platform.OS === "ios" ? "iPhone / iPad" : Platform.OS === "android" ? "Android phone" : "Staff device",
+          p_platform: platform,
+        });
+        if (deviceError) throw deviceError;
+        if (device?.status === "Approved") {
+          setAccessState("approved"); setAuthMessage("");
+        } else {
+          setAccessState("pending");
+          setAuthMessage(device?.status === "Revoked"
+            ? "This phone's access was revoked by the hospital owner. Contact the owner."
+            : device?.status === "Rejected"
+              ? "The owner rejected this phone. Contact the owner if you need access."
+              : "Your phone approval request has been sent to the owner.");
+        }
+      } catch (deviceError) {
+        setAccessState("error");
+        setAuthMessage(deviceError instanceof Error ? deviceError.message : "Could not request phone approval.");
+      }
     }
     setChecking(false);
   }
@@ -138,9 +178,9 @@ export default function App() {
     </View>
     <View style={styles.authWrap}>
       <View style={[styles.authCard, { backgroundColor: theme.panel, borderColor: theme.line }]}>
-        <Text style={[styles.eyebrow, { color: theme.teal }]}>{accessState === "pending" ? "OWNER APPROVAL REQUIRED" : accessState === "inactive" ? "ACCOUNT INACTIVE" : "STAFF SIGN IN"}</Text>
-        <Text style={[styles.heading, { color: theme.text }]}>{accessState === "pending" ? "Almost there." : accessState === "inactive" ? "Access paused." : "Welcome to Atharva."}</Text>
-        <Text style={[styles.small, { color: theme.muted, marginBottom: 18 }]}>{accessState === "pending" ? "Your owner must approve this staff account once before mobile access is enabled." : accessState === "inactive" ? authMessage : "Sign in with the username and password created by your hospital owner."}</Text>
+        <Text style={[styles.eyebrow, { color: theme.teal }]}>{accessState === "pending" ? "PHONE APPROVAL REQUIRED" : accessState === "inactive" ? "ACCOUNT INACTIVE" : "STAFF SIGN IN"}</Text>
+        <Text style={[styles.heading, { color: theme.text }]}>{accessState === "pending" ? "Waiting for approval." : accessState === "inactive" ? "Access paused." : "Welcome to Atharva."}</Text>
+        <Text style={[styles.small, { color: theme.muted, marginBottom: 18 }]}>{accessState === "pending" ? "Your device approval request has been sent. Staff features unlock after the owner approves this phone." : accessState === "inactive" ? authMessage : "Sign in with the username and password created by your hospital owner."}</Text>
         {(!session || accessState === "error") && <>
           <Text style={[styles.fieldLabel, { color: theme.text }]}>Username</Text>
           <TextInput value={identifier} onChangeText={setIdentifier} autoCapitalize="none" autoCorrect={false} placeholder="Enter your username" placeholderTextColor={theme.muted} style={[styles.input, { color: theme.text, borderColor: theme.line, backgroundColor: theme.bg }]} />
@@ -148,7 +188,7 @@ export default function App() {
           <TextInput value={password} onChangeText={setPassword} secureTextEntry placeholder="Enter your password" placeholderTextColor={theme.muted} style={[styles.input, { color: theme.text, borderColor: theme.line, backgroundColor: theme.bg }]} />
           <TouchableOpacity disabled={signingIn} onPress={() => void signIn()} style={[styles.primary, { backgroundColor: theme.teal, opacity: signingIn ? 0.6 : 1 }]}><Text style={styles.primaryText}>{signingIn ? "Signing in…" : "Sign in securely"}</Text></TouchableOpacity>
         </>}
-        {accessState === "pending" && <TouchableOpacity onPress={() => session && void checkStaffAccess(session)} style={[styles.primary, { backgroundColor: theme.teal }]}><Text style={styles.primaryText}>Check approval status</Text></TouchableOpacity>}
+        {accessState === "pending" && <TouchableOpacity onPress={() => session && void checkStaffAccess(session)} style={[styles.primary, { backgroundColor: theme.teal }]}><Text style={styles.primaryText}>Refresh approval status</Text></TouchableOpacity>}
         {!!authMessage && accessState !== "inactive" && <Text style={[styles.small, { color: "#e6a36c", marginTop: 14 }]}>{authMessage}</Text>}
         {session && <TouchableOpacity onPress={() => void signOut()} style={[styles.secondary, { borderColor: theme.line }]}><Text style={[styles.secondaryText, { color: theme.text }]}>Sign out</Text></TouchableOpacity>}
       </View>
