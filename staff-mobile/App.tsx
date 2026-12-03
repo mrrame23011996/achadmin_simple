@@ -45,7 +45,7 @@ export default function App() {
   const [profile, setProfile] = useState<StaffProfile | null>(null);
   const [checking, setChecking] = useState(true);
   const [signingIn, setSigningIn] = useState(false);
-  const [accessState, setAccessState] = useState<"signed_out" | "approved" | "pending" | "inactive" | "error">("signed_out");
+  const [accessState, setAccessState] = useState<"signed_out" | "approved" | "pending" | "revoked" | "inactive" | "error">("signed_out");
   const [authMessage, setAuthMessage] = useState("");
   const theme = night ? dark : light;
   const tabs: Tab[] = ["Home", "Attendance", "My Requests", "Profile"];
