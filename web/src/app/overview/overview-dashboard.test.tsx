@@ -419,11 +419,7 @@ describe("hospital overview without seeded demo data", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reception" }));
     fillPatientForm("Original OPD Name");
     fireEvent.click(screen.getByRole("button", { name: "Register OPD patient" }));
-    const patientNames = await screen.findAllByText("Original OPD Name");
-    const patientRow = patientNames.map((element) => element.closest("article"))
-      .find((article) => article?.querySelector("button")?.textContent === "Edit");
-    expect(patientRow).toBeDefined();
-    fireEvent.click(within(patientRow as HTMLElement).getByRole("button", { name: "Edit" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit details for Original OPD Name" }));
     const dialog = screen.getByRole("dialog", { name: "Edit OPD patient details" });
     fireEvent.change(within(dialog).getByLabelText("Patient name"), { target: { value: "Corrected Patient Name" } });
     fireEvent.change(within(dialog).getByLabelText("Phone number"), { target: { value: "9876543210" } });
@@ -439,6 +435,7 @@ describe("hospital overview without seeded demo data", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reception" }));
     fillPatientForm("OPD Billing Test");
     fireEvent.click(screen.getByRole("button", { name: "Register OPD patient" }));
+    fireEvent.click(await screen.findByText("Billing & payments"));
     const billingCard = await screen.findByRole("article", { name: "OPD billing for OPD Billing Test" });
     fireEvent.click(within(billingCard).getByRole("button", { name: "+ Create OPD bill" }));
     const billDialog = screen.getByRole("dialog", { name: "Create outpatient bill" });

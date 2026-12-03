@@ -234,7 +234,8 @@ function IpdRegistrationForm({
   const selectedWardId = wards.find((ward) => ward.name === selectedWard)?.id ?? "";
   const availableBeds = beds.filter((bed) => bed.wardId === selectedWardId);
   return (
-    <form className={styles.registrationForm} onSubmit={onSubmit}>
+    <form className={`${styles.registrationForm} ${styles.ipdRegistrationPrint}`} onSubmit={onSubmit}>
+      <div className={styles.printDocumentHeading}><strong>ATHARVA CHEST HOSPITAL</strong><span>INPATIENT REGISTRATION FORM</span></div>
       <div className={styles.nameFormRow}>
         <label className={styles.field}>
           <span>Prefix</span>
@@ -382,9 +383,12 @@ function IpdRegistrationForm({
         </span>
       </label>}
 
-      <button className={styles.registerButton} type="submit">
-        {patient ? "Complete IPD admission" : "Register IPD patient"}
-      </button>
+      <div className={styles.ipdFormActions}>
+        <button className={styles.printButton} type="button" onClick={() => window.print()}>Print A4 form</button>
+        <button className={styles.registerButton} type="submit">
+          {patient ? "Complete IPD admission" : "Register IPD patient"}
+        </button>
+      </div>
     </form>
   );
 }
@@ -650,14 +654,13 @@ export default function ReceptionDesk() {
                         <span className={styles.patientAvatar}>
                           {patient.name.slice(0, 1)}
                         </span>
-                        <span className={styles.patientIdentity}>
+                        <button className={styles.patientIdentity} onClick={() => setEditingOpdPatient(patient)} type="button" aria-label={`Edit details for ${patient.name}`} style={{ border: 0, padding: 0, background: "transparent", color: "inherit", textAlign: "left", cursor: "pointer" }}>
                           <strong>{patient.name}</strong>
                           <small>
                             {patient.id} · {patient.age} · {patient.gender}
                             {patient.phone ? ` · ${patient.phone}` : ""}
                           </small>
-                        </span>
-                        <button className={styles.textButton} onClick={() => setEditingOpdPatient(patient)} type="button">Edit</button>
+                        </button>
                         <button
                           className={styles.admitButton}
                           disabled={Boolean(admission)}
@@ -666,6 +669,10 @@ export default function ReceptionDesk() {
                         >
                           {admission ? "Admitted" : "Admit to IPD"}
                         </button>
+                        <details className={styles.patientBillingDetails}>
+                          <summary>Billing & payments</summary>
+                          <OpdBillingTable visits={[patient]} />
+                        </details>
                       </article>
                     );
                   })
@@ -677,7 +684,6 @@ export default function ReceptionDesk() {
               </div>
             </section>
           </div>
-          <OpdBillingTable visits={opdPatients} />
           {editingOpdPatient && (
             <div className={styles.billingDialogBackdrop} role="presentation" onMouseDown={(event) => {
               if (event.target === event.currentTarget && !savingOpdPatient) setEditingOpdPatient(null);

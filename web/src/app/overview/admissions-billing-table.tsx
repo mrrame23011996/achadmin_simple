@@ -56,6 +56,7 @@ export default function AdmissionsBillingTable({ admissions, onRefresh, onDischa
   const [dialog, setDialog] = useState<ActiveDialog>(null);
   const [chargeOptions, setChargeOptions] = useState<IpdChargeOptions | null>(null);
   const [chargeOptionsLoading, setChargeOptionsLoading] = useState(false);
+  const [printingBill, setPrintingBill] = useState<BillingBill | null>(null);
 
   const admissionIds = useMemo(() => admissions.map((item) => item.admissionId), [admissions]);
 
@@ -302,6 +303,7 @@ export default function AdmissionsBillingTable({ admissions, onRefresh, onDischa
                     <span>{bill.bill_number} · {money(bill.total_amount)}</span>
                     <small>{bill.status.replace("_", " ")}</small>
                     <button className={styles.textButton} type="button" onClick={() => setDialog({ type: "payment", admission, bill })}>Receive payment</button>
+                    <button className={styles.textButton} type="button" onClick={() => { setPrintingBill(bill); window.setTimeout(() => window.print(), 50); }}>Print A4 itemised bill</button>
                   </div>
                 ))}
                 <button className={styles.textButton} type="button" onClick={() => setDialog({ type: "bill", admission })}>+ Add bill</button>
@@ -328,6 +330,28 @@ export default function AdmissionsBillingTable({ admissions, onRefresh, onDischa
         </section>
       )}
 
+      {printingBill && (() => {
+        const admission = admissions.find((item) => item.admissionId === printingBill.admission_id);
+        const billPayments = payments.filter((payment) => payment.bill_id === printingBill.id);
+        return (
+          <section className={styles.printDocument} data-print-page="ipd">
+            <div className={styles.printDocumentHeading}><strong>ATHARVA CHEST HOSPITAL</strong><span>INPATIENT ITEMISED BILL</span></div>
+            <div className={styles.printPatientDetails}>
+              <span><b>Patient:</b> {admission?.name ?? "—"}</span><span><b>IP No.:</b> {admission?.id ?? "—"}</span>
+              <span><b>Patient No.:</b> {admission?.patientNumber ?? "—"}</span><span><b>Age / Gender:</b> {admission ? `${admission.age} / ${admission.gender}` : "—"}</span>
+              <span><b>Ward / Bed:</b> {[admission?.ward, admission?.bedNo].filter(Boolean).join(" / ") || "—"}</span>
+              <span><b>Bill No.:</b> {printingBill.bill_number}</span><span><b>Bill Date:</b> {dateTime(printingBill.bill_date)}</span>
+            </div>
+            <table className={styles.printItemsTable}><thead><tr><th>#</th><th>Description / Service</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead>
+              <tbody>{printingBill.items.map((item,index)=><tr key={item.id}><td>{index+1}</td><td>{item.service_name}{item.description ? <small>{item.description}</small> : null}</td><td>{item.quantity}</td><td>{money(item.unit_price)}</td><td>{money(item.line_total)}</td></tr>)}</tbody>
+            </table>
+            <div className={styles.printTotals}><p>Subtotal: <b>{money(printingBill.subtotal)}</b></p><p>Discount: <b>{money(printingBill.discount)}</b></p><p>Tax: <b>{money(printingBill.tax)}</b></p><p className={styles.printGrandTotal}>Grand Total: <b>{money(printingBill.total_amount)}</b></p></div>
+            <h3 className={styles.printSubheading}>Payment history</h3>
+            {billPayments.length ? <table className={styles.printItemsTable}><thead><tr><th>Receipt</th><th>Date</th><th>Mode</th><th>Reference</th><th>Amount</th></tr></thead><tbody>{billPayments.map(payment=><tr key={payment.id}><td>{payment.receipt_number}</td><td>{dateTime(payment.paid_at)}</td><td>{payment.payment_method.toUpperCase().replace("_"," ")}</td><td>{payment.transaction_reference || "—"}</td><td>{money(payment.amount)}</td></tr>)}</tbody></table> : <p>No payments recorded.</p>}
+            <div className={styles.printSignature}><span>Patient / Attender Signature</span><span>Authorised Signatory</span></div>
+          </section>
+        );
+      })()}
       {dialog && (
         <div className={styles.billingDialogBackdrop} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) setDialog(null); }}>
           <section className={styles.billingDialog} role="dialog" aria-modal="true" aria-labelledby="admission-billing-dialog-title">
