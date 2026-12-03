@@ -97,7 +97,7 @@ Deno.serve(async (req: Request) => {
       if (!allowedRoles.includes(role)) return respond({ error: "Select a valid staff role." }, 400);
 
       const { data: existing, error: existingError } = await admin
-        .from("staff_profiles").select("user_id").ilike("username", username).maybeSingle();
+        .from("staff_profiles").select("user_id").eq("username", username).maybeSingle();
       if (existingError) throw existingError;
       if (existing) return respond({ error: "That username is already in use. Choose another." }, 409);
 
@@ -135,12 +135,12 @@ Deno.serve(async (req: Request) => {
       const { data: target, error: targetError } = await admin
         .from("staff_profiles").select("role,username").eq("user_id", userId).maybeSingle();
       if (targetError) throw targetError;
-      if (!target || target.role === "owner" || !target.username) {
-        return respond({ error: "Only username-based staff accounts can be reset here." }, 403);
+      if (!target || target.role === "owner") {
+        return respond({ error: "Only staff accounts can be reset here." }, 403);
       }
       const { error: resetError } = await admin.auth.admin.updateUserById(userId, { password });
       if (resetError) return respond({ error: resetError.message }, 400);
-      return respond({ message: `Password reset for ${target.username}. Share the new password securely.` });
+      return respond({ message: "Staff password reset. Share the new password securely." });
     }
 
     if (action === "update") {
