@@ -1,4 +1,4 @@
-name: Staff mobile checks and Android APK
+name: Staff mobile checks and Android standalone APK
 on:
   workflow_dispatch:
   push:
@@ -41,13 +41,13 @@ jobs:
       - name: Generate native Android project
         working-directory: staff-mobile
         run: npx expo prebuild --platform android --no-install
-      - name: Build installable debug APK
+      - name: Build standalone release APK with embedded JavaScript
         working-directory: staff-mobile/android
-        run: ./gradlew assembleDebug --no-daemon
-      - name: Upload Android APK
+        run: ./gradlew assembleRelease --no-daemon
+      - name: Upload standalone Android APK
         uses: actions/upload-artifact@v4
         with:
-          name: atharva-staff-android-debug-apk
-          path: staff-mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          name: atharva-staff-android-standalone-apk
+          path: staff-mobile/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
