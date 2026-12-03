@@ -34,3 +34,27 @@
 .reportGrid article strong { color:var(--off-white); font-size:clamp(20px,3vw,27px); letter-spacing:-.04em; }
 .disclaimer { grid-column:1/-1; color:var(--blue-grey); font-size:11px; line-height:1.5; }
 @media(max-width:700px) { .heading { align-items:flex-start; } .filters { align-items:stretch; } .filters label { flex:1 1 130px; } .expenseForm { grid-template-columns:1fr 1fr; } .wide { grid-column:1/-1; } .reportGrid { grid-template-columns:1fr; } .tabs { width:100%; } .tabs button { flex:1 0 auto; padding:10px 13px; } }
+
+.headingActions { display:flex; gap:8px; align-items:center; }
+.printButton { border:1px solid var(--teal); border-radius:10px; padding:10px 14px; background:transparent; color:var(--off-white); font:inherit; font-size:12px; font-weight:650; cursor:pointer; }
+.printRange { display:none; }
+@media print {
+  @page { size: A4 landscape; margin: 12mm; }
+  :global(body *) { visibility:hidden !important; }
+  .accounts, .accounts * { visibility:visible !important; }
+  .accounts { position:absolute; inset:0 auto auto 0; width:100%; color:#111 !important; background:#fff !important; }
+  .accounts :global(*) { color:#111 !important; }
+  .heading { margin-bottom:10px; }
+  .heading h1 { font-size:22px; }
+  .heading p { color:#444 !important; }
+  .eyebrow { color:#333 !important; }
+  .headingActions, .tabs, .filters, .expenseForm, .error, .notice { display:none !important; }
+  .printRange { display:block; margin:8px 0 14px; font-size:11px; }
+  .tableWrap { overflow:visible; border:1px solid #bbb; background:#fff !important; }
+  .tableWrap table { width:100%; white-space:normal; }
+  .tableWrap th { background:#eee !important; color:#111 !important; border-bottom:1px solid #999; }
+  .tableWrap td { color:#111 !important; border-top:1px solid #ddd; }
+  .reportGrid article { background:#fff !important; border:1px solid #bbb; break-inside:avoid; }
+  .reportGrid article span, .reportGrid article small, .reportGrid article strong, .disclaimer { color:#111 !important; }
+  .empty { color:#333 !important; }
+}
