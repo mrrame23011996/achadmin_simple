@@ -82,7 +82,7 @@ export default function App() {
       setProfile(data);
       try {
         const installationId = await getInstallationId();
-        mobileRequestHeaders["x-ach-device-id"] = installationId;
+        mobileRequestHeaders["x-ach-device-id"] = installationId;\n        supabase.rest.headers["x-ach-device-id"] = installationId;
         const platform = Platform.OS === "ios" || Platform.OS === "android" ? Platform.OS : "other";
         const { data: device, error: deviceError } = await supabase.rpc("staff_mobile_register_device", {
           p_device_id: installationId,
