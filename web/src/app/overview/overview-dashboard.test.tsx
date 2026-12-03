@@ -424,6 +424,7 @@ describe("hospital overview without seeded demo data", () => {
 
     fireEvent.click(within(admissionCard).getByRole("button", { name: "+ Add bill" }));
     const billDialog = screen.getByRole("dialog");
+    await waitFor(() => expect(within(billDialog).getByRole("button", { name: "Create bill" }).hasAttribute("disabled")).toBe(false));
     fireEvent.change(within(billDialog).getByLabelText("Service / charge"), { target: { value: "Room charge" } });
     fireEvent.change(within(billDialog).getByLabelText("Rate (₹)"), { target: { value: "850" } });
     fireEvent.click(within(billDialog).getByRole("button", { name: "Create bill" }));
