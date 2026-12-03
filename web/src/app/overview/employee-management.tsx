@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { createPayrollDraft, loadEmployeeWorkspace, saveAttendance, saveEmployeeRecord, saveLeaveDecision, saveShift, setEmployeeActive } from "@/lib/hospital/operations";
+import { loadOvertimeRequests, saveOvertimeDecision, type OvertimeRequest } from "@/lib/hospital/operations";
 import styles from "./employee-management.module.css";
 
 type Employee = {
@@ -58,6 +59,7 @@ type EmployeeSection =
   | "shifts"
   | "attendance"
   | "leave"
+  | "overtime"
   | "payroll"
   | "reports";
 
@@ -90,6 +92,7 @@ const sections: { id: EmployeeSection; label: string }[] = [
   { id: "shifts", label: "Shifts" },
   { id: "attendance", label: "Attendance" },
   { id: "leave", label: "Leave Requests" },
+  { id: "overtime", label: "Overtime Approvals" },
   { id: "payroll", label: "Monthly Payroll" },
   { id: "reports", label: "Reports" },
 ];
@@ -137,6 +140,7 @@ export default function EmployeeManagement() {
   const [shifts, setShifts] = useState(initialShifts);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [leaveRequests, setLeaveRequests] = useState(initialLeaveRequests);
+  const [overtimeRequests, setOvertimeRequests] = useState<OvertimeRequest[]>([]);
   const [payrollRuns, setPayrollRuns] = useState<PayrollRun[]>([]);
   const [employeeSearch, setEmployeeSearch] = useState("");
   const [showEmployeeForm, setShowEmployeeForm] = useState(false);
@@ -168,6 +172,7 @@ export default function EmployeeManagement() {
       if (!active) return;
       setEmployees(data.employees); setShifts(data.shifts); setAttendance(data.attendance);
       setLeaveRequests(data.leaveRequests); setPayrollRuns(data.payrollRuns);
+      void loadOvertimeRequests().then(setOvertimeRequests).catch((error:unknown)=>{if(active)setMessage(error instanceof Error?error.message:"Unable to load overtime requests.");});
     }).catch((error: unknown) => {
       if (active) setMessage(error instanceof Error ? error.message : "Unable to load employee records.");
     }).finally(() => { if (active) setIsLoading(false); });
@@ -251,6 +256,11 @@ export default function EmployeeManagement() {
     const updated={...previous,[field]:value};
     try { await saveAttendance({employeeId,date:attendanceDate,status:"Late entry",lateArrivalTime:updated.lateArrivalTime,lateEntryDetails:updated.lateEntryDetails}); setAttendance((current)=>current.map((record)=>record.employeeId===employeeId && record.date===attendanceDate ? updated : record)); }
     catch(error) { setMessage(error instanceof Error ? error.message : "Unable to update late-entry details."); }
+  }
+
+  async function updateOvertimeRequest(requestId:string,status:"Approved"|"Declined") {
+    try { await saveOvertimeDecision(requestId,status); setOvertimeRequests((current)=>current.map((request)=>request.id===requestId?{...request,status}:request)); setMessage(`Overtime request ${requestId} ${status.toLowerCase()}.`); }
+    catch(error) { setMessage(error instanceof Error?error.message:"Unable to update overtime request."); }
   }
 
   async function updateLeaveRequest(requestId: string, status: LeaveStatus) {
@@ -1302,6 +1312,26 @@ export default function EmployeeManagement() {
               )}
             </div>
             <p className={styles.previewNote}>Leave decisions are saved to the hospital database. Staff self-service leave submission is not yet connected.</p>
+          </>
+        )}
+
+        {activeSection === "overtime" && (
+          <>
+            <div className={styles.panelHeading}>
+              <div><span className={styles.sectionLabel}>STAFF APP REQUESTS</span><h2>Overtime approvals</h2><p>Review extra-duty requests submitted by staff.</p></div>
+              <span className={styles.countBadge}>{overtimeRequests.filter((r)=>r.status==="Pending").length} pending</span>
+            </div>
+            {message && <p className={styles.actionMessage} role="status">{message}</p>}
+            <div className={styles.recordList}>
+              {overtimeRequests.length ? overtimeRequests.map((request)=>(
+                <article className={styles.leaveCard} key={request.id}>
+                  <div className={styles.leaveHeader}><div><strong>{request.employeeName}</strong><span>{request.department} · {formatDate(request.date)}</span></div><span className={`${styles.leaveStatus} ${leaveStatusClasses[request.status]}`}>{request.status}</span></div>
+                  <p><strong>Time:</strong> {request.startTime}–{request.endTime}<br/><strong>Reason:</strong> {request.reason}</p>
+                  <div className={styles.leaveFooter}><span>Submitted {new Date(request.createdAt).toLocaleString("en-IN")}</span>{request.status==="Pending" && <div className={styles.formActions}><button className={styles.approveButton} onClick={()=>void updateOvertimeRequest(request.id,"Approved")} type="button">Approve</button><button className={styles.declineButton} onClick={()=>void updateOvertimeRequest(request.id,"Declined")} type="button">Reject</button></div>}</div>
+                </article>
+              )) : <p className={styles.emptyState}>No overtime requests have been submitted yet.</p>}
+            </div>
+            <p className={styles.previewNote}>Approved or rejected decisions are saved to the hospital database and reflected in the staff app.</p>
           </>
         )}
 
