@@ -2,7 +2,7 @@ name: Staff mobile checks and Android APK
 on:
   workflow_dispatch:
   push:
-    branches: ["feature/staff-android-app-foundation"]
+    branches: ["feature/**"]
   pull_request:
     paths:
       - "staff-mobile/**"
