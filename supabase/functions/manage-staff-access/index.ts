@@ -36,7 +36,7 @@ Deno.serve(async(req:Request)=>{
    const {data:existing,error:xe}=await admin.from("staff_profiles").select("user_id").eq("username",username).maybeSingle();if(xe)throw xe;if(existing)return respond({error:"That username is already in use."},409);
    const {data:created,error:ce}=await admin.auth.admin.createUser({email:username+"@"+domain,password,email_confirm:true,user_metadata:{display_name:employee.full_name,username}});
    if(ce)return respond({error:ce.message},400);if(!created.user)return respond({error:"Supabase did not return the new account."},500);
-   const {error:ie}=await admin.from("staff_profiles").insert({user_id:created.user.id,display_name:employee.full_name,username,role:webAccess?webRole:"staff",staff_app_role:staffAppRole,web_access_enabled:webAccess,employee_id:employeeId,is_active:true});
+   const {error:ie}=await admin.from("staff_profiles").upsert({user_id:created.user.id,display_name:employee.full_name,username,role:webAccess?webRole:"staff",staff_app_role:staffAppRole,web_access_enabled:webAccess,employee_id:employeeId,is_active:true},{onConflict:"user_id"});
    if(ie){await admin.auth.admin.deleteUser(created.user.id);if(ie.code==="23505")return respond({error:"This employee or username is already linked to another account."},409);throw ie}
    return respond({message:"Account created for "+employee.full_name+". Staff App access is active"+(webAccess?" and Web App access is enabled.":"; Web App access is disabled."),userId:created.user.id});
   }
