@@ -19,7 +19,7 @@ export default function StaffDeviceApprovals() {
     else setDevices((data??[]) as Device[]);
     setLoading(false);
   },[]);
-  useEffect(()=>{void load();},[load]);
+  useEffect(()=>{const timer=window.setTimeout(()=>{void load();},0);return()=>window.clearTimeout(timer);},[load]);
   async function decide(device:Device,decision:"approve"|"reject"|"revoke"){
     setBusy(device.id);setError("");setNotice("");
     const {error:actionError}=await createClient().rpc("owner_review_staff_mobile_device",{p_device_record_id:device.id,p_decision:decision});
