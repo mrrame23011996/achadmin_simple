@@ -177,6 +177,9 @@ vi.mock("@/lib/supabase/browser", () => ({
 
 const billingMocks = vi.hoisted(() => ({
   loadAdmissionBilling: vi.fn(async () => ({ bills: [], payments: [] })),
+  loadOpdBilling: vi.fn(async () => ({ bills: [], payments: [] })),
+  createOpdBill: vi.fn(async () => ({ bill_number: "BILL-2026-OPD-000001", bill_id: "opd-bill-1" })),
+  recordOpdBillPayment: vi.fn(async () => ({ receipt_number: "RCPT-2026-OPD-000001" })),
   loadIpdChargeOptions: vi.fn(async () => ({ bed: null, billableDays: 1, doctors: [], services: [], referringDoctor: null })),
   createAdmissionBill: vi.fn(async () => ({ bill_number: "BILL-2026-000001" })),
   recordAdmissionPayment: vi.fn(async () => ({ receipt_number: "RCPT-2026-000001" })),
@@ -206,6 +209,10 @@ afterEach(() => {
   receptionMocks.admitExistingOpdPatient.mockClear();
   receptionMocks.dischargeAdmission.mockClear();
   billingMocks.loadAdmissionBilling.mockClear();
+  billingMocks.loadOpdBilling.mockReset();
+  billingMocks.loadOpdBilling.mockResolvedValue({ bills: [], payments: [] });
+  billingMocks.createOpdBill.mockClear();
+  billingMocks.recordOpdBillPayment.mockClear();
   billingMocks.loadIpdChargeOptions.mockClear();
   billingMocks.createAdmissionBill.mockClear();
   billingMocks.recordAdmissionPayment.mockClear();
@@ -399,6 +406,25 @@ describe("hospital overview without seeded demo data", () => {
     expect(await screen.findByText("OPD-1044 · 35 · Female")).toBeDefined();
     expect(receptionMocks.registerOpdPatient).toHaveBeenCalled();
     expect(receptionMocks.loadReceptionRecords).toHaveBeenCalled();
+  });
+
+
+  it("creates OPD bills and records payments against the selected OPD visit", async () => {
+    render(<OverviewDashboard />);
+    fireEvent.click(screen.getByRole("button", { name: "Reception" }));
+    fillPatientForm("OPD Billing Test");
+    fireEvent.click(screen.getByRole("button", { name: "Register OPD patient" }));
+    const billingCard = await screen.findByRole("article", { name: "OPD billing for OPD Billing Test" });
+    fireEvent.click(within(billingCard).getByRole("button", { name: "+ Create OPD bill" }));
+    const billDialog = screen.getByRole("dialog", { name: "Create outpatient bill" });
+    fireEvent.change(within(billDialog).getByLabelText("Service / charge"), { target: { value: "Consultation" } });
+    fireEvent.change(within(billDialog).getByLabelText("Rate (₹)"), { target: { value: "500" } });
+    fireEvent.click(within(billDialog).getByRole("button", { name: "Create OPD bill" }));
+    await waitFor(() => expect(billingMocks.createOpdBill).toHaveBeenCalledWith(expect.objectContaining({
+      patientId: "patient-1", visitId: "visit-1",
+      items: [{ serviceName: "Consultation", description: "", quantity: 1, unitPrice: 500 }],
+      discount: 0, tax: 0,
+    })));
   });
 
   it("registers a direct IPD admission without preloaded patient records", async () => {
