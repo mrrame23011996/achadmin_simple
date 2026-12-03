@@ -53,27 +53,13 @@ type LeaveRequest = {
   status: LeaveStatus;
 };
 
-type StaffAccessStatus =
-  | "Awaiting first login"
-  | "Approval requested"
-  | "Approved";
-
-type StaffAccessAccount = {
-  employeeId: string;
-  username: string;
-  status: StaffAccessStatus;
-  passwordConfigured: boolean;
-  passwordResetCount: number;
-};
-
 type EmployeeSection =
   | "directory"
   | "shifts"
   | "attendance"
   | "leave"
   | "payroll"
-  | "reports"
-  | "staff-access";
+  | "reports";
 
 type ReportType =
   | "employee-directory"
@@ -98,7 +84,6 @@ const initialShifts: Shift[] = [];
 
 const initialLeaveRequests: LeaveRequest[] = [];
 
-const initialStaffAccessAccounts: StaffAccessAccount[] = [];
 
 const sections: { id: EmployeeSection; label: string }[] = [
   { id: "directory", label: "Employee Directory" },
@@ -107,14 +92,8 @@ const sections: { id: EmployeeSection; label: string }[] = [
   { id: "leave", label: "Leave Requests" },
   { id: "payroll", label: "Monthly Payroll" },
   { id: "reports", label: "Reports" },
-  { id: "staff-access", label: "Staff Access" },
 ];
 
-const staffAccessStatusClasses: Record<StaffAccessStatus, string> = {
-  "Awaiting first login": styles.inactiveStatus,
-  "Approval requested": styles.pendingStatus,
-  Approved: styles.approvedStatus,
-};
 
 const leaveStatusClasses: Record<LeaveStatus, string> = {
   Pending: styles.pendingStatus,
@@ -159,13 +138,8 @@ export default function EmployeeManagement() {
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [leaveRequests, setLeaveRequests] = useState(initialLeaveRequests);
   const [payrollRuns, setPayrollRuns] = useState<PayrollRun[]>([]);
-  const [staffAccessAccounts, setStaffAccessAccounts] = useState(
-    initialStaffAccessAccounts,
-  );
   const [employeeSearch, setEmployeeSearch] = useState("");
   const [showEmployeeForm, setShowEmployeeForm] = useState(false);
-  const [showStaffAccessForm, setShowStaffAccessForm] = useState(false);
-  const [resetPasswordFor, setResetPasswordFor] = useState<string | null>(null);
   const [editingEmployeeId, setEditingEmployeeId] = useState<string | null>(null);
   const [attendanceDate, setAttendanceDate] = useState("2026-12-02");
   const [attendanceMonth, setAttendanceMonth] = useState("2026-12");
@@ -173,7 +147,6 @@ export default function EmployeeManagement() {
   const [payrollMonth, setPayrollMonth] = useState("2026-12");
   const [reportType, setReportType] = useState<ReportType>("employee-directory");
   const [message, setMessage] = useState("");
-  const [staffAccessMessage, setStaffAccessMessage] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isSavingPayroll, setIsSavingPayroll] = useState(false);
 
@@ -194,7 +167,7 @@ export default function EmployeeManagement() {
     loadEmployeeWorkspace().then((data) => {
       if (!active) return;
       setEmployees(data.employees); setShifts(data.shifts); setAttendance(data.attendance);
-      setLeaveRequests(data.leaveRequests); setStaffAccessAccounts(data.staffAccessAccounts); setPayrollRuns(data.payrollRuns);
+      setLeaveRequests(data.leaveRequests); setPayrollRuns(data.payrollRuns);
     }).catch((error: unknown) => {
       if (active) setMessage(error instanceof Error ? error.message : "Unable to load employee records.");
     }).finally(() => { if (active) setIsLoading(false); });
@@ -252,22 +225,6 @@ export default function EmployeeManagement() {
       setMessage(editingEmployeeId ? `${name}'s employee record was updated.` : `${name} was added to the employee directory.`);
       form.reset(); setShowEmployeeForm(false); setEditingEmployeeId(null);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Unable to save employee."); }
-  }
-
-  function createStaffAccessAccount(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setStaffAccessMessage("Staff account provisioning is not connected to Supabase Auth. No username or password was created.");
-  }
-
-  function approveFirstLogin(employeeId: string) {
-    void employeeId;
-    setStaffAccessMessage("First-login approval is not connected to Supabase Auth.");
-  }
-
-  function resetStaffPassword(event: FormEvent<HTMLFormElement>, employeeId: string) {
-    event.preventDefault();
-    void employeeId;
-    setStaffAccessMessage("Password reset is not connected to Supabase Auth. No password was changed.");
   }
 
   async function addShift(event: FormEvent<HTMLFormElement>) {
@@ -1285,209 +1242,6 @@ export default function EmployeeManagement() {
                 </table>
               </div>
             )}
-          </>
-        )}
-
-        {activeSection === "staff-access" && (
-          <>
-            <div className={styles.panelHeading}>
-              <div>
-                <span className={styles.sectionLabel}>STAFF APP SECURITY</span>
-                <h2>Staff access</h2>
-                <p>Assign usernames, review first-login approvals, and reset passwords.</p>
-              </div>
-              <button
-                className={styles.primaryButton}
-                onClick={() => {
-                  setShowStaffAccessForm((current) => !current);
-                  setStaffAccessMessage("");
-                  setResetPasswordFor(null);
-                }}
-                type="button"
-              >
-                {showStaffAccessForm ? "Close form" : "Assign staff access"}
-              </button>
-            </div>
-
-            {staffAccessMessage && (
-              <p className={styles.actionMessage} role="status">
-                {staffAccessMessage}
-              </p>
-            )}
-
-            {showStaffAccessForm && (
-              <form
-                aria-label="Initial staff access form"
-                className={styles.employeeForm}
-                onSubmit={createStaffAccessAccount}
-              >
-                <h3>Assign staff login</h3>
-                <div className={styles.formGrid}>
-                  <label className={styles.field}>
-                    <span>Employee</span>
-                    <select defaultValue="" name="employeeId" required>
-                      <option disabled value="">
-                        Select an employee
-                      </option>
-                      {activeEmployees
-                        .filter(
-                          (employee) =>
-                            !staffAccessAccounts.some(
-                              (account) => account.employeeId === employee.id,
-                            ),
-                        )
-                        .map((employee) => (
-                          <option key={employee.id} value={employee.id}>
-                            {employee.name} · {employee.employeeNumber}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
-                  <label className={styles.field}>
-                    <span>Username</span>
-                    <input
-                      autoComplete="username"
-                      maxLength={30}
-                      minLength={3}
-                      name="username"
-                      pattern="[A-Za-z0-9._-]+"
-                      required
-                    />
-                  </label>
-                  <label className={styles.field}>
-                    <span>Temporary password</span>
-                    <input
-                      autoComplete="new-password"
-                      minLength={8}
-                      name="password"
-                      required
-                      type="password"
-                    />
-                  </label>
-                </div>
-                <div className={styles.formActions}>
-                  <button className={styles.primaryButton} type="submit">
-                    Assign username and password
-                  </button>
-                  <button
-                    className={styles.secondaryButton}
-                    onClick={() => setShowStaffAccessForm(false)}
-                    type="button"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </form>
-            )}
-
-            <div className={styles.employeeList}>
-              {staffAccessAccounts.map((account) => {
-                const employee = employees.find(
-                  (candidate) => candidate.id === account.employeeId,
-                );
-                const employeeActive = Boolean(employee?.active);
-                return (
-                  <article
-                    aria-labelledby={`staff-access-${account.employeeId}`}
-                    className={styles.employeeCard}
-                    key={account.employeeId}
-                  >
-                    <span className={styles.employeeAvatar}>
-                      {employee?.name.slice(0, 1) ?? "?"}
-                    </span>
-                    <div className={styles.employeeDetails}>
-                      <div className={styles.employeeNameRow}>
-                        <strong id={`staff-access-${account.employeeId}`}>
-                          {employee?.name ?? account.employeeId}
-                        </strong>
-                        <span
-                          className={`${styles.employeeStatus} ${
-                            employeeActive
-                              ? staffAccessStatusClasses[account.status]
-                              : styles.inactiveStatus
-                          }`}
-                        >
-                          {employeeActive ? account.status : "Employee inactive · access blocked"}
-                        </span>
-                      </div>
-                      <span>{account.employeeId} · {employee?.department ?? "Unknown department"}</span>
-                      <span>Username: {account.username}</span>
-                      <span>
-                        Password configured: {account.passwordConfigured ? "Yes" : "No"} ·
-                        {" "}Owner resets: {account.passwordResetCount}
-                      </span>
-                    </div>
-                    <div className={styles.employeeActions}>
-                      {account.status === "Approval requested" && employeeActive && (
-                        <button
-                          className={styles.textButton}
-                          onClick={() => approveFirstLogin(account.employeeId)}
-                          type="button"
-                        >
-                          Approve first login
-                        </button>
-                      )}
-                      {employeeActive && (
-                        <button
-                          aria-label={`Reset password for ${employee?.name ?? account.employeeId}`}
-                          className={styles.textButton}
-                          onClick={() => {
-                            setResetPasswordFor(account.employeeId);
-                            setStaffAccessMessage("");
-                          }}
-                          type="button"
-                        >
-                          Reset password
-                        </button>
-                      )}
-                    </div>
-                    {resetPasswordFor === account.employeeId && employeeActive && (
-                      <form
-                        aria-label={`Password reset form for ${employee?.name ?? account.employeeId}`}
-                        className={styles.passwordResetForm}
-                        onSubmit={(event) =>
-                          resetStaffPassword(event, account.employeeId)
-                        }
-                      >
-                        <label className={styles.field}>
-                          <span>New temporary password</span>
-                          <input
-                            autoComplete="new-password"
-                            minLength={8}
-                            name="newPassword"
-                            required
-                            type="password"
-                          />
-                        </label>
-                        <label className={styles.field}>
-                          <span>Confirm new password</span>
-                          <input
-                            autoComplete="new-password"
-                            minLength={8}
-                            name="confirmPassword"
-                            required
-                            type="password"
-                          />
-                        </label>
-                        <div className={styles.formActions}>
-                          <button className={styles.primaryButton} type="submit">
-                            Reset password
-                          </button>
-                          <button
-                            className={styles.secondaryButton}
-                            onClick={() => setResetPasswordFor(null)}
-                            type="button"
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      </form>
-                    )}
-                  </article>
-                );
-              })}
-            </div>
-            <p className={styles.previewNote}>Staff login provisioning and password resets are not connected to Supabase Auth. This section is informational only; do not use it to create or reset real staff credentials.</p>
           </>
         )}
 
