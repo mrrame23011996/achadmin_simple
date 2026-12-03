@@ -251,3 +251,23 @@ export async function dischargeAdmission(admissionId: string, notes = "") {
   throwIfError(error);
   return data as Record<string, unknown>;
 }
+
+
+export type IpdWardOption = { id: string; name: string };
+export type IpdBedOption = { id: string; wardId: string; bedNumber: string };
+
+export async function loadIpdMasterOptions(): Promise<{ wards: IpdWardOption[]; beds: IpdBedOption[] }> {
+  const client = createClient();
+  const [wardsResult, bedsResult] = await Promise.all([
+    client.from("wards").select("id,name").eq("is_active", true).order("name"),
+    client.from("beds").select("id,ward_id,bed_number").eq("is_active", true).eq("status", "available").order("bed_number"),
+  ]);
+  throwIfError(wardsResult.error);
+  throwIfError(bedsResult.error);
+  return {
+    wards: (wardsResult.data ?? []) as IpdWardOption[],
+    beds: ((bedsResult.data ?? []) as Array<{id:string;ward_id:string;bed_number:string}>).map((row) => ({
+      id: row.id, wardId: row.ward_id, bedNumber: row.bed_number,
+    })),
+  };
+}
