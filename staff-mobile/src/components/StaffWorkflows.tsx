@@ -62,7 +62,7 @@ export default function StaffWorkflows({ tab, supabase, profile, theme, onNotice
     try {
       const cameraPermission = await ImagePicker.requestCameraPermissionsAsync();
       if (!cameraPermission.granted) throw new Error("Allow camera access to submit a selfie attendance request.");
-      const photo = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], cameraType: ImagePicker.CameraType.front, allowsEditing: false, quality: 0.72, exif: false });
+      const photo = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], cameraType: ImagePicker.CameraType.front, allowsEditing: false, quality: 0.5, maxWidth: 1280, maxHeight: 1280, exif: false });
       if (photo.canceled || !photo.assets?.[0]) return;
       const permission = await Location.requestForegroundPermissionsAsync();
       if (permission.status !== "granted") throw new Error("Allow location access to submit your attendance request.");
@@ -89,7 +89,7 @@ export default function StaffWorkflows({ tab, supabase, profile, theme, onNotice
     try {
       const [hardware, enrolled] = await Promise.all([LocalAuthentication.hasHardwareAsync(), LocalAuthentication.isEnrolledAsync()]);
       if (!hardware || !enrolled) { setSelfieFallbackAction(action); throw new Error("Fingerprint or face authentication is unavailable. You can submit a selfie for owner approval."); }
-      const auth = await LocalAuthentication.authenticateAsync({ promptMessage: action === "check_in" ? "Fingerprint or face to check in" : "Fingerprint or face to check out", cancelLabel: "Cancel", disableDeviceFallback: true, biometricsSecurityLevel: "strong" });
+      const auth = await LocalAuthentication.authenticateAsync({ promptMessage: action === "check_in" ? "Fingerprint or face to check in" : "Fingerprint or face to check out", cancelLabel: "Cancel", disableDeviceFallback: true, biometricsSecurityLevel: "weak", fallbackLabel: "" });
       if (!auth.success) { setSelfieFallbackAction(action); throw new Error("Biometric verification failed or was cancelled. You can submit a selfie for owner approval."); }
       const permission = await Location.requestForegroundPermissionsAsync();
       if (permission.status !== "granted") throw new Error("Allow location access to mark attendance.");
