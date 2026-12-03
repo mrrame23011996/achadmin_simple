@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { loadReceptionRecords, loadIpdMasterOptions, registerOpdPatient as saveOpdPatient, registerDirectIpdPatient as saveDirectIpdPatient, admitExistingOpdPatient as saveOpdAdmission, dischargeAdmission as saveDischargeAdmission, type IpdWardOption, type IpdBedOption } from "@/lib/hospital/reception";
 import AdmissionsBillingTable from "./admissions-billing-table";
+import OpdBillingTable from "./opd-billing-table";
 import styles from "./reception.module.css";
 
 type PatientDetails = {
@@ -651,6 +652,7 @@ export default function ReceptionDesk() {
               </div>
             </section>
           </div>
+          <OpdBillingTable visits={opdPatients} />
         </>
       ) : (
         <>

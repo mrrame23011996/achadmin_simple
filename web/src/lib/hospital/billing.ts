@@ -227,3 +227,94 @@ export async function updateAdmissionPatient(input: {
   fail(error);
   if (!data) throw new Error("Patient record was not updated.");
 }
+
+
+export type OpdBillingBill = Omit<BillingBill, "admission_id"> & {
+  admission_id: null;
+  opd_visit_id: string;
+};
+
+export async function loadOpdBilling(opdVisitIds: string[]) {
+  if (!opdVisitIds.length) return { bills: [] as OpdBillingBill[], payments: [] as BillingPayment[] };
+  const supabase = createClient();
+  const billResult = await supabase
+    .from("bills")
+    .select("id,bill_number,patient_id,opd_visit_id,bill_date,subtotal,discount,tax,total_amount,status")
+    .in("opd_visit_id", opdVisitIds)
+    .eq("department", "OPD")
+    .order("bill_date", { ascending: false });
+  fail(billResult.error);
+  const billRows = (billResult.data ?? []) as Array<Omit<OpdBillingBill, "items">>;
+  const billIds = billRows.map((bill) => bill.id);
+  const [itemResult, paymentResult] = await Promise.all([
+    billIds.length
+      ? supabase.from("bill_items").select("id,bill_id,service_name,description,quantity,unit_price,line_total").in("bill_id", billIds)
+      : Promise.resolve({ data: [], error: null }),
+    billIds.length
+      ? supabase.from("payments").select("id,receipt_number,patient_id,bill_id,admission_id,payment_type,amount,payment_method,paid_at,notes").in("bill_id", billIds).order("paid_at", { ascending: false })
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  fail(itemResult.error);
+  fail(paymentResult.error);
+  const itemsByBill = new Map<string, BillingItem[]>();
+  for (const item of (itemResult.data ?? []) as (BillingItem & { bill_id: string })[]) {
+    const current = itemsByBill.get(item.bill_id) ?? [];
+    current.push(item);
+    itemsByBill.set(item.bill_id, current);
+  }
+  return {
+    bills: billRows.map((bill) => ({
+      ...bill,
+      subtotal: Number(bill.subtotal), discount: Number(bill.discount), tax: Number(bill.tax),
+      total_amount: Number(bill.total_amount),
+      items: (itemsByBill.get(bill.id) ?? []).map((item) => ({
+        ...item, quantity: Number(item.quantity), unit_price: Number(item.unit_price), line_total: Number(item.line_total),
+      })),
+    })),
+    payments: ((paymentResult.data ?? []) as BillingPayment[]).map((payment) => ({ ...payment, amount: Number(payment.amount) })),
+  };
+}
+
+export async function createOpdBill(input: {
+  patientId: string;
+  visitId: string;
+  items: Array<{ serviceName: string; description?: string; quantity: number; unitPrice: number }>;
+  discount: number;
+  tax: number;
+  notes?: string;
+}) {
+  if (!input.items.length) throw new Error("Add at least one charge before creating the OPD bill.");
+  const { data, error } = await createClient().rpc("create_bill", {
+    p_items: input.items.map((item) => ({
+      service_name: item.serviceName, description: item.description || null,
+      quantity: item.quantity, unit_price: item.unitPrice,
+    })),
+    p_department: "OPD",
+    p_patient_id: input.patientId,
+    p_opd_visit_id: input.visitId,
+    p_admission_id: null,
+    p_discount: input.discount,
+    p_tax: input.tax,
+    p_notes: input.notes || null,
+  });
+  fail(error);
+  return data as Record<string, unknown>;
+}
+
+export async function recordOpdBillPayment(input: {
+  patientId: string; billId: string; amount: number; method: string;
+  reference?: string; notes?: string;
+}) {
+  const { data, error } = await createClient().rpc("record_patient_payment", {
+    p_payment_type: "bill",
+    p_patient_id: input.patientId,
+    p_amount: input.amount,
+    p_payment_method: input.method,
+    p_bill_id: input.billId,
+    p_admission_id: null,
+    p_transaction_reference: input.reference || null,
+    p_notes: input.notes || null,
+  });
+  fail(error);
+  return data as Record<string, unknown>;
+}
