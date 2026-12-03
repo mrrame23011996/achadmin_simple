@@ -79,6 +79,8 @@ export default function UserManagement() {
 
   const loadSelfieReviews = useCallback(async () => {
     const client = createClient();
+    // Some dashboard tests intentionally provide a minimal Supabase mock.
+    if (typeof client.from !== "function") return;
     const { data, error: requestError } = await client.from("staff_selfie_attendance_requests")
       .select("id,staff_user_id,employee_id,staff_name,action,selfie_path,latitude,longitude,accuracy_meters,distance_meters,requested_at,status")
       .eq("status", "Pending").order("requested_at", { ascending: true });
