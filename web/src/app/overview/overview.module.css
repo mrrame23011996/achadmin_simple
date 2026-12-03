@@ -90,38 +90,94 @@
 }
 
 .navItem {
+  position: relative;
   display: inline-flex;
-  min-height: 40px;
+  min-height: 44px;
   flex: 0 0 auto;
   align-items: center;
-  gap: 8px;
-  padding: 0 11px;
+  gap: 9px;
+  padding: 0 13px;
   border: 1px solid transparent;
-  border-radius: 9px;
+  border-radius: 12px;
   background: transparent;
   color: var(--blue-grey);
   cursor: pointer;
   font: inherit;
   font-size: 12px;
-  font-weight: 550;
+  font-weight: 570;
   white-space: nowrap;
+  transition: color 180ms ease, background 180ms ease, border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
 }
 
-.navItem svg {
-  width: 17px;
-  height: 17px;
+.navItem:hover {
+  transform: translateY(-2px);
+  border-color: rgb(81 201 185 / 18%);
+  background: rgb(81 201 185 / 7%);
+  color: var(--off-white);
+}
+
+.navItem:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 3px;
+}
+
+.navIcon {
+  display: inline-grid;
+  width: 29px;
+  height: 29px;
   flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: rgb(125 153 176 / 9%);
+  color: currentColor;
+  transition: transform 180ms ease, background 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.navIcon svg {
+  width: 18px;
+  height: 18px;
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: 1.55;
+  stroke-width: 1.65;
+  transition: transform 180ms ease;
+}
+
+.navItem:hover .navIcon {
+  transform: scale(1.08);
+  background: rgb(81 201 185 / 13%);
+  border-color: rgb(81 201 185 / 20%);
+}
+
+.navItem:hover .navIcon svg {
+  transform: scale(1.06);
 }
 
 .activeNavItem {
-  border-color: rgb(81 201 185 / 22%);
-  background: rgb(81 201 185 / 10%);
+  border-color: rgb(81 201 185 / 30%);
+  background: linear-gradient(135deg, rgb(81 201 185 / 16%), rgb(81 201 185 / 7%));
   color: var(--teal);
-  font-weight: 620;
+  font-weight: 650;
+  box-shadow: 0 5px 16px rgb(0 0 0 / 10%), inset 0 1px 0 rgb(255 255 255 / 4%);
+}
+
+.activeNavItem .navIcon {
+  border-color: rgb(81 201 185 / 30%);
+  background: rgb(81 201 185 / 16%);
+  box-shadow: 0 0 0 3px rgb(81 201 185 / 7%);
+}
+
+.activeNavItem::after {
+  position: absolute;
+  right: 12px;
+  bottom: 3px;
+  left: 12px;
+  height: 2px;
+  border-radius: 99px;
+  background: currentColor;
+  content: "";
+  opacity: .75;
 }
 
 .comingSoon {
