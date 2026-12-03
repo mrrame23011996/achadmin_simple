@@ -87,24 +87,85 @@ export async function loadAdmissionBilling(admissionIds: string[]) {
   };
 }
 
+
+export type IpdChargeOptions = {
+  bed: { bedNumber: string; bedType: string | null; dailyTariff: number } | null;
+  billableDays: number;
+  doctors: Array<{ id: string; name: string; consultationFee: number }>;
+  services: Array<{ id: string; name: string; tariffName: string; amount: number; effectiveFrom: string }>;
+  referringDoctor: string | null;
+};
+
+export async function loadIpdChargeOptions(admissionId: string): Promise<IpdChargeOptions> {
+  const client = createClient();
+  const { data: admission, error: admissionError } = await client
+    .from("admissions")
+    .select("bed_id,admitted_at,referring_doctor")
+    .eq("id", admissionId)
+    .single();
+  fail(admissionError);
+  const admittedAt = new Date(admission.admitted_at as string);
+  const now = new Date();
+  const billableDays = Math.max(1, Math.ceil((now.getTime() - admittedAt.getTime()) / 86_400_000));
+  const [bedResult, doctorResult, serviceResult] = await Promise.all([
+    admission.bed_id
+      ? client.from("beds").select("bed_number,bed_type,daily_tariff").eq("id", admission.bed_id).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    client.from("hospital_doctors").select("id,name,consultation_fee").eq("is_active", true).order("name"),
+    client.from("hospital_service_tariffs")
+      .select("id,service_id,tariff_name,amount,effective_from,hospital_services!inner(name,is_active)")
+      .eq("is_active", true)
+      .eq("hospital_services.is_active", true)
+      .lte("effective_from", now.toISOString().slice(0, 10))
+      .order("effective_from", { ascending: false }),
+  ]);
+  fail(bedResult.error);
+  fail(doctorResult.error);
+  fail(serviceResult.error);
+  const serviceRows = (serviceResult.data ?? []) as Array<{
+    id: string; service_id: string; tariff_name: string; amount: number; effective_from: string;
+    hospital_services: { name: string; is_active: boolean } | Array<{ name: string; is_active: boolean }>;
+  }>;
+  const latestByTariff = new Map<string, IpdChargeOptions["services"][number]>();
+  for (const row of serviceRows) {
+    const service = Array.isArray(row.hospital_services) ? row.hospital_services[0] : row.hospital_services;
+    if (!service || latestByTariff.has(row.id)) continue;
+    latestByTariff.set(row.id, {
+      id: row.id, name: service.name, tariffName: row.tariff_name,
+      amount: Number(row.amount), effectiveFrom: row.effective_from,
+    });
+  }
+  return {
+    bed: bedResult.data ? {
+      bedNumber: bedResult.data.bed_number as string,
+      bedType: (bedResult.data.bed_type as string | null) ?? null,
+      dailyTariff: Number(bedResult.data.daily_tariff),
+    } : null,
+    billableDays,
+    doctors: ((doctorResult.data ?? []) as Array<{ id: string; name: string; consultation_fee: number }>).map((row) => ({
+      id: row.id, name: row.name, consultationFee: Number(row.consultation_fee),
+    })),
+    services: [...latestByTariff.values()],
+    referringDoctor: (admission.referring_doctor as string | null) ?? null,
+  };
+}
+
 export async function createAdmissionBill(input: {
   patientId: string;
   admissionId: string;
-  serviceName: string;
-  description?: string;
-  quantity: number;
-  unitPrice: number;
+  items: Array<{ serviceName: string; description?: string; quantity: number; unitPrice: number }>;
   discount: number;
   tax: number;
   notes?: string;
 }) {
+  if (!input.items.length) throw new Error("Add at least one charge before creating the bill.");
   const { data, error } = await createClient().rpc("create_bill", {
-    p_items: [{
-      service_name: input.serviceName,
-      description: input.description || null,
-      quantity: input.quantity,
-      unit_price: input.unitPrice,
-    }],
+    p_items: input.items.map((item) => ({
+      service_name: item.serviceName,
+      description: item.description || null,
+      quantity: item.quantity,
+      unit_price: item.unitPrice,
+    })),
     p_department: "IPD",
     p_patient_id: input.patientId,
     p_opd_visit_id: null,
