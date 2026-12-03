@@ -10,11 +10,16 @@ type StaffProfile = { user_id: string; display_name: string; employee_id: string
 const dark: Theme = { bg: "#0b1724", panel: "#152636", panel2: "#1b3454", text: "#e4edf5", muted: "#9aafc1", teal: "#51c9b9", line: "#29445a" };
 const light: Theme = { bg: "#f3f7f8", panel: "#ffffff", panel2: "#e7f2f1", text: "#152636", muted: "#607789", teal: "#168f83", line: "#d7e3e7" };
 const mobileRequestHeaders: Record<string, string> = {};
+const deviceAwareFetch: typeof fetch = (input, init) => {
+  const headers = new Headers(init?.headers);
+  Object.entries(mobileRequestHeaders).forEach(([key, value]) => headers.set(key, value));
+  return fetch(input, { ...init, headers });
+};
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 const supabase: SupabaseClient | null = supabaseUrl && supabaseAnonKey
   ? createClient(supabaseUrl, supabaseAnonKey, {
-      global: { headers: mobileRequestHeaders },
+      global: { fetch: deviceAwareFetch },
       auth: {
         storage: {
           getItem: (key) => SecureStore.getItemAsync(key),
@@ -83,7 +88,7 @@ export default function App() {
       try {
         const installationId = await getInstallationId();
         mobileRequestHeaders["x-ach-device-id"] = installationId;
-        supabase.rest.headers["x-ach-device-id"] = installationId;
+
         const platform = Platform.OS === "ios" || Platform.OS === "android" ? Platform.OS : "other";
         const { data: device, error: deviceError } = await supabase.rpc("staff_mobile_register_device", {
           p_device_id: installationId,
