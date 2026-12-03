@@ -9,6 +9,7 @@ import EscalationInbox from "./escalation-inbox";
 import EmployeeManagement from "./employee-management";
 import FacilityManagement from "./facility-management";
 import HospitalMaster from "./hospital-master";
+import UserManagement from "./user-management";
 import styles from "./overview.module.css";
 
 type Theme = "night" | "normal";
@@ -17,7 +18,8 @@ type IconName =
   | "opd"
   | "staff"
   | "facilities"
-  | "master";
+  | "master"
+  | "user-management";
 type MainTab =
   | "overview"
   | "reception"
@@ -255,6 +257,15 @@ export default function OverviewDashboard() {
             <Icon name="master" />
             <span>Hospital Master</span>
           </button>
+          <button
+            className={`${styles.navItem} ${activeTab === "user-management" ? styles.activeNavItem : ""}`}
+            type="button"
+            aria-pressed={activeTab === "user-management"}
+            onClick={() => setActiveTab("user-management")}
+          >
+            <Icon name="staff" />
+            <span>User Management</span>
+          </button>
         </nav>
 
         <div className={styles.topBarActions}>
@@ -374,6 +385,9 @@ export default function OverviewDashboard() {
         </div>
         <div hidden={activeTab !== "master"}>
           <HospitalMaster />
+        </div>
+        <div hidden={activeTab !== "user-management"}>
+          <UserManagement />
         </div>
       </main>
     </div>
