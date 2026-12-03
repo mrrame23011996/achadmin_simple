@@ -125,7 +125,7 @@ const receptionMocks = vi.hoisted(() => {
     }
     return { status: "discharged" };
   });
-  return { state, reset, loadReceptionRecords, registerOpdPatient, registerDirectIpdPatient, admitExistingOpdPatient, dischargeAdmission };
+  return { state, reset, loadReceptionRecords, updateOpdPatient, registerOpdPatient, registerDirectIpdPatient, admitExistingOpdPatient, dischargeAdmission };
 });
 
 type TestStaffMember = { id: string; name: string; role: string };
